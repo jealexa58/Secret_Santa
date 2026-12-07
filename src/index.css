@@ -1,0 +1,114 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-display: 'Elsie Swash Caps', Georgia, serif;
+    --font-script: 'Great Vibes', cursive;
+    --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  }
+
+  :root[data-christmas-font='elsie'] {
+    --font-display: 'Elsie Swash Caps', Georgia, serif;
+  }
+
+  :root[data-christmas-font='milonga'] {
+    --font-display: 'Milonga', Georgia, serif;
+  }
+
+  :root[data-christmas-font='cinzel'] {
+    --font-display: 'Cinzel Decorative', Georgia, serif;
+  }
+
+  :root[data-christmas-font='corben'] {
+    --font-display: 'Corben', Georgia, serif;
+  }
+
+  :root[data-christmas-font='glass'] {
+    --font-display: 'Glass Antiqua', Georgia, serif;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    color: #1c2420;
+    background-color: #0b261d;
+    background-image:
+      radial-gradient(circle at 15% 12%, rgba(232, 184, 90, 0.22), transparent 36%),
+      radial-gradient(circle at 86% 10%, rgba(169, 34, 54, 0.28), transparent 38%),
+      radial-gradient(circle at 50% 65%, rgba(22, 82, 62, 0.55), transparent 62%),
+      linear-gradient(180deg, #071d15 0%, #0d2e22 42%, #13251f 100%);
+    background-attachment: fixed;
+    min-height: 100vh;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+    letter-spacing: 0.01em;
+  }
+}
+
+.font-script {
+  font-family: var(--font-script);
+}
+
+.festive-card {
+  background: rgba(255, 252, 247, 0.96);
+  border: 1px solid rgba(232, 184, 90, 0.28);
+  box-shadow: 0 20px 50px -24px rgba(0, 0, 0, 0.55);
+}
+
+.candy-stripe-top {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    #9b2335,
+    #9b2335 12px,
+    #faf6f0 12px,
+    #faf6f0 22px,
+    #0f3d2e 22px,
+    #0f3d2e 34px,
+    #d4a359 34px,
+    #d4a359 42px
+  );
+}
+
+@keyframes floatSlow {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-6px) rotate(1.5deg);
+  }
+}
+
+@keyframes giftShake {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  20% { transform: rotate(-5deg) scale(1.03); }
+  40% { transform: rotate(5deg) scale(1.05); }
+  60% { transform: rotate(-3deg) scale(1.03); }
+  80% { transform: rotate(3deg) scale(1.02); }
+}
+
+@keyframes twinkleA {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.88); }
+}
+
+@keyframes twinkleB {
+  0%, 100% { opacity: 0.5; transform: scale(0.9); }
+  50% { opacity: 1; transform: scale(1.08); }
+}
+
+.animate-float-slow {
+  animation: floatSlow 4.5s ease-in-out infinite;
+}
+
+.animate-gift-shake {
+  animation: giftShake 1.4s ease-in-out infinite;
+}
+
+.animate-twinkle-a {
+  animation: twinkleA 2.2s ease-in-out infinite;
+}
+
+.animate-twinkle-b {
+  animation: twinkleB 2.6s ease-in-out infinite;
+}
