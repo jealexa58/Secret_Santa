@@ -111,11 +111,8 @@ export function HomeView({
               Navidad 2026 · Intercambio Privado por Familia
             </span>
 
-            <p className="mt-4 font-script text-4xl text-[#F5D799] drop-shadow-sm sm:text-5xl">
-              ¡Feliz Navidad!
-            </p>
-            <h1 className="mt-1 font-display text-3xl leading-[1.15] font-bold tracking-wide text-[#FFFBF2] sm:text-5xl">
-              Descubre tu{' '}
+            <h1 className="mt-5 font-display text-4xl leading-[1.15] tracking-wide text-[#FFFBF2] sm:text-5xl">
+              ¡Feliz Navidad! Descubre tu{' '}
               <span className="text-[#F5D799]">Amigo Secreto</span>
             </h1>
 

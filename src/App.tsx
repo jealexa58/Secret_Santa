@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { HomeView } from './components/HomeView';
 import { ListDetailView } from './components/ListDetailView';
 import { MasterAdminPortal } from './components/MasterAdminPortal';
-import { Navbar, type ChristmasFontId } from './components/Navbar';
+import { Navbar } from './components/Navbar';
 import { PersonalAccessView } from './components/PersonalAccessView';
 import { QuestionnaireWizard } from './components/QuestionnaireWizard';
 import { Snowfall } from './components/Snowfall';
@@ -37,16 +37,7 @@ function syncUrl(route: RouteState) {
 export function App() {
   const [route, setRoute] = useState<RouteState>({ view: 'home' });
   const [snowEnabled, setSnowEnabled] = useState(true);
-  const [christmasFont, setChristmasFont] = useState<ChristmasFontId>(() => {
-    const saved = localStorage.getItem('christmas_font_preference') as ChristmasFontId | null;
-    return saved || 'elsie';
-  });
   const [showSetupModal, setShowSetupModal] = useState(false);
-
-  useEffect(() => {
-    document.documentElement.setAttribute('data-christmas-font', christmasFont);
-    localStorage.setItem('christmas_font_preference', christmasFont);
-  }, [christmasFont]);
   const [adminSession, setAdminSession] = useState<{
     password: string;
     adminName: string;
@@ -88,8 +79,6 @@ export function App() {
         adminName={adminSession?.adminName || null}
         snowEnabled={snowEnabled}
         onToggleSnow={() => setSnowEnabled((v) => !v)}
-        christmasFont={christmasFont}
-        onChangeFont={setChristmasFont}
         onGoHome={() => navigate({ view: 'home' })}
         onOpenAdmin={() => navigate({ view: 'admin' })}
         onOpenSetupModal={() => setShowSetupModal(true)}

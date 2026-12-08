@@ -2,29 +2,8 @@
 
 @layer base {
   :root {
-    --font-display: 'Elsie Swash Caps', Georgia, serif;
-    --font-script: 'Great Vibes', cursive;
-    --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-  }
-
-  :root[data-christmas-font='elsie'] {
-    --font-display: 'Elsie Swash Caps', Georgia, serif;
-  }
-
-  :root[data-christmas-font='milonga'] {
     --font-display: 'Milonga', Georgia, serif;
-  }
-
-  :root[data-christmas-font='cinzel'] {
-    --font-display: 'Cinzel Decorative', Georgia, serif;
-  }
-
-  :root[data-christmas-font='corben'] {
-    --font-display: 'Corben', Georgia, serif;
-  }
-
-  :root[data-christmas-font='glass'] {
-    --font-display: 'Glass Antiqua', Georgia, serif;
+    --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   }
 
   body {
@@ -42,12 +21,8 @@
 
   h1, h2, h3, .font-display {
     font-family: var(--font-display);
-    letter-spacing: 0.01em;
+    letter-spacing: 0.015em;
   }
-}
-
-.font-script {
-  font-family: var(--font-script);
 }
 
 .festive-card {

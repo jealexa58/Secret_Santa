@@ -1,22 +1,6 @@
-import { Cloud, Database, Gift, Shield, Snowflake, Sparkles, Type } from 'lucide-react';
-import { useState } from 'react';
+import { Cloud, Database, Gift, Shield, Snowflake, Sparkles } from 'lucide-react';
 import { getPersistenceMode } from '../lib/santaService';
 import { FairyLights } from './FairyLights';
-
-export type ChristmasFontId = 'elsie' | 'milonga' | 'cinzel' | 'corben' | 'glass';
-
-export const CHRISTMAS_FONTS: Array<{
-  id: ChristmasFontId;
-  label: string;
-  sample: string;
-  cssFamily: string;
-}> = [
-  { id: 'elsie', label: 'Elsie Swash Caps', sample: 'La Cabalgata', cssFamily: "'Elsie Swash Caps', serif" },
-  { id: 'milonga', label: 'Milonga', sample: 'Santa Lucía', cssFamily: "'Milonga', serif" },
-  { id: 'cinzel', label: 'Cinzel Decorative', sample: 'AÑO NUEVO', cssFamily: "'Cinzel Decorative', serif" },
-  { id: 'corben', label: 'Corben Bold', sample: 'Copos de Nieve', cssFamily: "'Corben', serif" },
-  { id: 'glass', label: 'Glass Antiqua', sample: 'Roscón de Reyes', cssFamily: "'Glass Antiqua', serif" },
-];
 
 interface NavbarProps {
   onGoHome: () => void;
@@ -24,8 +8,6 @@ interface NavbarProps {
   onOpenSetupModal: () => void;
   snowEnabled: boolean;
   onToggleSnow: () => void;
-  christmasFont: ChristmasFontId;
-  onChangeFont: (font: ChristmasFontId) => void;
   isAdminRoute?: boolean;
   adminName?: string | null;
 }
@@ -36,12 +18,9 @@ export function Navbar({
   onOpenSetupModal,
   snowEnabled,
   onToggleSnow,
-  christmasFont,
-  onChangeFont,
   isAdminRoute = false,
   adminName = null,
 }: NavbarProps) {
-  const [fontMenuOpen, setFontMenuOpen] = useState(false);
   const mode = getPersistenceMode();
 
   return (
@@ -58,7 +37,7 @@ export function Navbar({
           </div>
           <div>
             <div className="flex items-center gap-1.5">
-              <span className="font-display text-xl font-bold tracking-wide text-[#FFF8EA]">
+              <span className="font-display text-xl tracking-wide text-[#FFF8EA]">
                 Amigo Secreto
               </span>
               <Sparkles className="h-3.5 w-3.5 text-[#E8B85A]" />
@@ -67,68 +46,7 @@ export function Navbar({
           </div>
         </button>
 
-        <div className="flex items-center gap-1.5 sm:gap-2">
-          {/* Christmas Font Picker */}
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setFontMenuOpen((v) => !v)}
-              title="Cambiar tipografía navideña"
-              className="inline-flex items-center gap-1 rounded-full border border-[#F5D799]/30 bg-white/8 px-2.5 py-1.5 text-xs font-semibold text-[#F5D799] transition hover:bg-white/15"
-            >
-              <Type className="h-3.5 w-3.5" />
-              <span className="hidden lg:inline">Tipografía</span>
-            </button>
-
-            {fontMenuOpen && (
-              <>
-                <div
-                  className="fixed inset-0 z-40"
-                  onClick={() => setFontMenuOpen(false)}
-                />
-                <div className="absolute right-0 z-50 mt-2 w-64 overflow-hidden rounded-2xl border border-[#E8B85A]/35 bg-[#FAF6F0] p-2 text-[#1C2420] shadow-2xl">
-                  <p className="px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-[#54635B]">
-                    🎄 Tipografías Navideñas
-                  </p>
-                  <div className="space-y-1">
-                    {CHRISTMAS_FONTS.map((f) => {
-                      const active = christmasFont === f.id;
-                      return (
-                        <button
-                          key={f.id}
-                          type="button"
-                          onClick={() => {
-                            onChangeFont(f.id);
-                            setFontMenuOpen(false);
-                          }}
-                          className={`flex w-full flex-col rounded-xl px-3 py-2 text-left transition ${
-                            active
-                              ? 'bg-[#0F3D2E] text-white shadow-xs'
-                              : 'hover:bg-[#0F3D2E]/8'
-                          }`}
-                        >
-                          <span
-                            className="text-base leading-tight"
-                            style={{ fontFamily: f.cssFamily }}
-                          >
-                            {f.sample}
-                          </span>
-                          <span
-                            className={`text-[10px] ${
-                              active ? 'text-[#F5D799]' : 'text-[#63726A]'
-                            }`}
-                          >
-                            {f.label}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              </>
-            )}
-          </div>
-
+        <div className="flex items-center gap-1.5 sm:gap-2.5">
           <button
             type="button"
             onClick={onToggleSnow}

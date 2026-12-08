@@ -326,10 +326,7 @@ export function PersonalAccessView({
               <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 px-3.5 py-1 text-xs font-semibold text-[#F5D799]">
                 🎄 Tu Amigo Secreto esta Navidad es...
               </span>
-              <p className="mt-3 font-script text-4xl text-[#F5D799] sm:text-5xl">
-                ¡Sorpresa Navideña!
-              </p>
-              <h2 className="mt-1 font-display text-4xl font-bold tracking-wide sm:text-5xl">
+              <h2 className="mt-3 font-display text-4xl tracking-wide sm:text-5xl">
                 {receiver.full_name}
               </h2>
               {receiver.household && (
