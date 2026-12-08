@@ -331,7 +331,7 @@ export function AdminPanel({
 
   const getWhatsAppMessage = (fullName: string, pin: string, token: string) => {
     const link = buildPersonalAccessUrl(token);
-    return `🎄 ¡Hola ${fullName}! Estás invitado/a al Amigo Secreto de *${list.family_name}* (${list.name}).\n\nIngresa con tu enlace o clave personal para llenar tus gustos de regalo y postre 🎁🍰 y descubrir de inmediato quién te salió:\n\n🔗 Enlace directo: ${link}\n🔑 Clave personal: *${pin}*\n\n¡Guárdalo y no lo compartas con nadie!`;
+    return `✨ ¡Hola ${fullName}! Estás invitado/a al Amigo Secreto de *${list.family_name}* (${list.name}).\n\nIngresa con tu enlace o clave personal para llenar tus gustos de regalo y postre y descubrir de inmediato quién te salió:\n\n▸ *Enlace directo:* ${link}\n▸ *Clave personal:* *${pin}*\n\n★ ¡Guárdalo y no lo compartas con nadie!`;
   };
 
   return (
