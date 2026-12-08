@@ -1,34 +1,22 @@
 import { useEffect, useState } from 'react';
 import { HomeView } from './components/HomeView';
-import { ListDetailView } from './components/ListDetailView';
 import { MasterAdminPortal } from './components/MasterAdminPortal';
 import { Navbar } from './components/Navbar';
 import { PersonalAccessView } from './components/PersonalAccessView';
-import { QuestionnaireWizard } from './components/QuestionnaireWizard';
 import { Snowfall } from './components/Snowfall';
 import { SupabaseSetupModal } from './components/SupabaseSetupModal';
-import { santaService } from './lib/santaService';
-import type { PublicListDetail } from './types/santa';
 
 type RouteState =
   | { view: 'home' }
   | { view: 'admin' }
-  | { view: 'list'; slug: string }
-  | { view: 'join'; detail: PublicListDetail }
-  | { view: 'personal'; slug: string; accessCode: string };
+  | { view: 'personal'; accessCode: string };
 
 function syncUrl(route: RouteState) {
   const url = new URL(window.location.href);
   url.search = '';
   if (route.view === 'admin') {
     url.searchParams.set('admin', '1');
-  } else if (route.view === 'list') {
-    url.searchParams.set('list', route.slug);
-  } else if (route.view === 'join') {
-    url.searchParams.set('list', route.detail.list.slug);
-    url.searchParams.set('action', 'join');
   } else if (route.view === 'personal') {
-    url.searchParams.set('list', route.slug);
     url.searchParams.set('token', route.accessCode);
   }
   window.history.replaceState({}, '', url.toString());
@@ -46,21 +34,12 @@ export function App() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const isAdmin = params.get('admin') === '1';
-    const listSlug = params.get('list')?.trim();
     const token = params.get('token')?.trim();
-    const action = params.get('action')?.trim();
 
     if (isAdmin) {
       setRoute({ view: 'admin' });
-    } else if (listSlug && token) {
-      setRoute({ view: 'personal', slug: listSlug, accessCode: token });
-    } else if (listSlug && action === 'join') {
-      santaService
-        .getListPublic(listSlug)
-        .then((detail) => setRoute({ view: 'join', detail }))
-        .catch(() => setRoute({ view: 'list', slug: listSlug }));
-    } else if (listSlug) {
-      setRoute({ view: 'list', slug: listSlug });
+    } else if (token) {
+      setRoute({ view: 'personal', accessCode: token });
     }
   }, []);
 
@@ -87,9 +66,8 @@ export function App() {
       <div className="relative z-10 flex-1">
         {route.view === 'home' && (
           <HomeView
-            onSelectList={(slug) => navigate({ view: 'list', slug })}
-            onOpenPersonalAccess={(slug, accessCode) =>
-              navigate({ view: 'personal', slug, accessCode })
+            onOpenPersonalAccess={(accessCode) =>
+              navigate({ view: 'personal', accessCode })
             }
             onOpenAdmin={() => navigate({ view: 'admin' })}
           />
@@ -106,45 +84,20 @@ export function App() {
               navigate({ view: 'home' });
             }}
             onBackHome={() => navigate({ view: 'home' })}
-            onPreviewAsFamily={(slug) => navigate({ view: 'list', slug })}
-          />
-        )}
-
-        {route.view === 'list' && (
-          <ListDetailView
-            slug={route.slug}
-            onBackHome={() => navigate({ view: 'home' })}
-            onStartJoin={(detail) => navigate({ view: 'join', detail })}
-            onOpenPersonalAccess={(slug, accessCode) =>
-              navigate({ view: 'personal', slug, accessCode })
-            }
-          />
-        )}
-
-        {route.view === 'join' && (
-          <QuestionnaireWizard
-            list={route.detail.list}
-            existingParticipants={route.detail.participants}
-            mode="register"
-            onCancel={() => navigate({ view: 'list', slug: route.detail.list.slug })}
-            onOpenPersonalSpace={(slug, accessToken) =>
-              navigate({ view: 'personal', slug, accessCode: accessToken })
-            }
           />
         )}
 
         {route.view === 'personal' && (
           <PersonalAccessView
-            slug={route.slug}
             accessCode={route.accessCode}
-            onBackToList={(slug) => navigate({ view: 'list', slug })}
+            onBackHome={() => navigate({ view: 'home' })}
           />
         )}
       </div>
 
       <footer className="relative z-10 mt-12 border-t border-[#E8B85A]/15 bg-[#071C15]/75 py-6 text-center text-xs text-[#B8CBC1] backdrop-blur-sm">
         <p>
-          🎄 <strong className="text-[#F5D799]">Amigo Secreto Navideño</strong> · Portal familiar privado con cuestionario de regalo & postre y acceso secreto por enlace o PIN.
+          🎄 <strong className="text-[#F5D799]">Amigo Secreto Navideño</strong> · Portal familiar privado con cuestionario de regalo & postre y acceso por clave o enlace único.
         </p>
       </footer>
 

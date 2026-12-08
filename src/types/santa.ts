@@ -46,17 +46,24 @@ export interface SantaListSummary {
   emergency_count?: number;
 }
 
-export interface PublicParticipant {
+export interface AdminParticipant {
   id: string;
   full_name: string;
   household: string;
+  contact: string;
+  pin_code: string;
+  access_token: string;
   has_revealed: boolean;
   gift_completed: boolean;
   dessert_completed: boolean;
+  profile_completed: boolean;
   created_at: string;
 }
 
-export interface AdminParticipant extends PublicParticipant {
+export interface CreatedParticipantKey {
+  id: string;
+  full_name: string;
+  household: string;
   contact: string;
   pin_code: string;
   access_token: string;
@@ -93,11 +100,6 @@ export interface EmergencyRevealResult {
   assignments: EmergencyAssignmentPair[];
 }
 
-export interface PublicListDetail {
-  list: SantaListSummary;
-  participants: PublicParticipant[];
-}
-
 export interface AdminDashboardData {
   list: SantaListSummary;
   participants: AdminParticipant[];
@@ -105,17 +107,20 @@ export interface AdminDashboardData {
   emergency_logs: EmergencyAuditLog[];
 }
 
-export interface RegistrationResult {
-  id: string;
-  slug: string;
-  full_name: string;
-  household: string;
-  pin_code: string;
-  access_token: string;
-}
-
 export interface ParticipantSelfData {
-  list: Omit<SantaListSummary, 'description' | 'prevent_same_household' | 'created_at' | 'participant_count' | 'emergency_count'>;
+  list: {
+    id: string;
+    slug: string;
+    name: string;
+    family_name: string;
+    description: string;
+    event_date: string | null;
+    budget_amount: number | null;
+    budget_currency: string;
+    theme_color: ThemeColor;
+    status: ListStatus;
+    drawn_at: string | null;
+  };
   participant: {
     id: string;
     full_name: string;
@@ -125,6 +130,7 @@ export interface ParticipantSelfData {
     access_token: string;
     gift_profile: GiftProfile;
     dessert_profile: DessertProfile;
+    profile_completed: boolean;
     has_revealed: boolean;
   };
 }
@@ -152,6 +158,7 @@ export interface RevealResult {
     household: string;
     gift_profile: GiftProfile;
     dessert_profile: DessertProfile;
+    profile_completed: boolean;
   } | null;
 }
 
@@ -166,12 +173,9 @@ export interface CreateListInput {
   theme_color: ThemeColor;
 }
 
-export interface RegisterParticipantInput {
-  slug: string;
+export interface AdminAddParticipantInput {
   full_name: string;
   household: string;
   contact: string;
-  gift_profile: GiftProfile;
-  dessert_profile: DessertProfile;
   same_household_as_id?: string | null;
 }

@@ -1,13 +1,17 @@
 -- ============================================================================
--- AMIGO SECRETO NAVIDEÑO (Múltiples Listas Privadas + Perfil Administrador)
+-- AMIGO SECRETO NAVIDEÑO (Gestión por Administrador + Ingreso por Clave/Link)
 -- Esquema completo para Supabase con RLS, bcrypt y Protocolo de Emergencia
 -- ============================================================================
--- 1. Las familias NO pueden ver ni descubrir que existen otras listas.
--- 2. El Perfil Administrador gestiona todas las listas familiares.
--- 3. Por seguridad, NI SIQUIERA el administrador ve los emparejamientos del
---    sorteo en condiciones normales; solo puede activar el Protocolo de
---    Emergencia cuando exista un riesgo real para el evento (dejando registro
---    permanente en auditoría).
+-- Flujo:
+-- 1. El Perfil Administrador crea cada lista familiar, registra a los
+--    participantes, define las reglas de exclusión (hogares / parejas) y
+--    realiza el sorteo.
+-- 2. Cada participante creado recibe inmediatamente una Clave (PIN) única y
+--    un Enlace personal para enviarle por WhatsApp.
+-- 3. Al ingresar con su clave o enlace, cada persona completa sus gustos de
+--    regalo y postre y descubre de inmediato a su Amigo Secreto.
+-- 4. Las familias nunca ven otras listas, y ni siquiera el administrador ve
+--    los emparejamientos salvo activación auditada del Protocolo de Riesgo.
 -- ============================================================================
 
 create extension if not exists pgcrypto;
@@ -87,6 +91,7 @@ create table if not exists public.santa_emergency_audit (
 );
 
 create index if not exists idx_santa_participants_list on public.santa_participants(list_id);
+create index if not exists idx_santa_participants_pin on public.santa_participants(upper(pin_code));
 create index if not exists idx_santa_exclusions_list on public.santa_exclusions(list_id);
 create index if not exists idx_santa_assignments_list on public.santa_assignments(list_id);
 create index if not exists idx_santa_emergency_audit_list on public.santa_emergency_audit(list_id);
@@ -108,7 +113,6 @@ revoke all on public.santa_exclusions from anon, authenticated;
 revoke all on public.santa_assignments from anon, authenticated;
 revoke all on public.santa_emergency_audit from anon, authenticated;
 
--- Eliminar función pública antigua si existía (las familias NO deben ver otras listas)
 drop function if exists public.get_all_santa_lists();
 
 -- 3. UTILIDADES INTERNAS
@@ -163,23 +167,41 @@ begin
 end;
 $$;
 
-create or replace function public._generate_pin(p_prefix text default 'NOEL')
+create or replace function public._generate_unique_pin(p_prefix text default 'NOEL')
 returns text
 language plpgsql
 set search_path = public, extensions
 as $$
 declare
   v_chars text := '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
-  v_result text := '';
+  v_result text;
   v_i int;
   v_idx int;
 begin
-  for v_i in 1..4 loop
-    v_idx := 1 + floor(random() * length(v_chars))::int;
-    v_result := v_result || substr(v_chars, v_idx, 1);
+  loop
+    v_result := '';
+    for v_i in 1..4 loop
+      v_idx := 1 + floor(random() * length(v_chars))::int;
+      v_result := v_result || substr(v_chars, v_idx, 1);
+    end loop;
+    v_result := upper(p_prefix) || '-' || v_result;
+    exit when not exists (
+      select 1 from public.santa_participants where upper(pin_code) = v_result
+    );
   end loop;
-  return upper(p_prefix) || '-' || v_result;
+  return v_result;
 end;
+$$;
+
+create or replace function public._is_profile_completed(p_gift jsonb, p_dessert jsonb)
+returns boolean
+language sql
+immutable
+as $$
+  select
+    (jsonb_typeof(coalesce(p_gift, '{}'::jsonb)) = 'object' and coalesce(p_gift, '{}'::jsonb) <> '{}'::jsonb)
+    and
+    (jsonb_typeof(coalesce(p_dessert, '{}'::jsonb)) = 'object' and coalesce(p_dessert, '{}'::jsonb) <> '{}'::jsonb);
 $$;
 
 -- 4. AUTENTICACIÓN DEL PERFIL ADMINISTRADOR
@@ -240,45 +262,36 @@ begin
 end;
 $$;
 
--- 5. FUNCIONES PRIVADAS PARA FAMILIAS (SOLO VEN SU PROPIA LISTA)
+-- 5. ACCESO DIRECTO DE CADA PARTICIPANTE (POR CLAVE PIN O ENLACE PERSONAL)
 -- ----------------------------------------------------------------------------
 
-create or replace function public.get_santa_list_public(p_slug text)
+create or replace function public.access_participant_by_code(p_access_code text)
 returns jsonb
 language plpgsql
 security definer
 set search_path = public, extensions
 as $$
 declare
+  v_code text := trim(coalesce(p_access_code, ''));
+  v_participant public.santa_participants;
   v_list public.santa_lists;
-  v_participants jsonb;
 begin
-  select * into v_list
-  from public.santa_lists
-  where lower(slug) = lower(trim(p_slug));
-
-  if not found then
-    raise exception 'No encontramos ninguna lista familiar con ese código.';
+  if v_code = '' then
+    raise exception 'Debes ingresar tu clave personal o enlace de invitación.';
   end if;
 
-  select coalesce(
-    jsonb_agg(
-      jsonb_build_object(
-        'id', p.id,
-        'full_name', p.full_name,
-        'household', p.household,
-        'has_revealed', p.has_revealed,
-        'gift_completed', (jsonb_typeof(p.gift_profile) = 'object' and p.gift_profile <> '{}'::jsonb),
-        'dessert_completed', (jsonb_typeof(p.dessert_profile) = 'object' and p.dessert_profile <> '{}'::jsonb),
-        'created_at', p.created_at
-      )
-      order by p.created_at asc
-    ),
-    '[]'::jsonb
-  )
-  into v_participants
-  from public.santa_participants p
-  where p.list_id = v_list.id;
+  select * into v_participant
+  from public.santa_participants
+  where access_token = v_code or upper(pin_code) = upper(v_code)
+  limit 1;
+
+  if not found then
+    raise exception 'Clave o enlace personal no válido. Verifica los datos que te envió el organizador.';
+  end if;
+
+  select * into v_list
+  from public.santa_lists
+  where id = v_participant.list_id;
 
   return jsonb_build_object(
     'list', jsonb_build_object(
@@ -287,154 +300,6 @@ begin
       'name', v_list.name,
       'family_name', v_list.family_name,
       'description', v_list.description,
-      'event_date', v_list.event_date,
-      'budget_amount', v_list.budget_amount,
-      'budget_currency', v_list.budget_currency,
-      'prevent_same_household', v_list.prevent_same_household,
-      'theme_color', v_list.theme_color,
-      'status', v_list.status,
-      'drawn_at', v_list.drawn_at,
-      'created_at', v_list.created_at,
-      'participant_count', jsonb_array_length(v_participants)
-    ),
-    'participants', v_participants
-  );
-end;
-$$;
-
-drop function if exists public.register_participant(text, text, text, text, jsonb, jsonb);
-
-create or replace function public.register_participant(
-  p_slug text,
-  p_full_name text,
-  p_household text default '',
-  p_contact text default '',
-  p_gift_profile jsonb default '{}'::jsonb,
-  p_dessert_profile jsonb default '{}'::jsonb,
-  p_same_household_as_id uuid default null
-)
-returns jsonb
-language plpgsql
-security definer
-set search_path = public, extensions
-as $$
-declare
-  v_list public.santa_lists;
-  v_pin text;
-  v_token text;
-  v_household text := trim(coalesce(p_household, ''));
-  v_partner public.santa_participants;
-  v_participant public.santa_participants;
-begin
-  select * into v_list
-  from public.santa_lists
-  where lower(slug) = lower(trim(p_slug));
-
-  if not found then
-    raise exception 'Lista familiar no encontrada.';
-  end if;
-
-  if v_list.status <> 'open' then
-    raise exception 'Esta lista ya realizó el sorteo. Contacta al administrador si necesitas unirte.';
-  end if;
-
-  if trim(coalesce(p_full_name, '')) = '' then
-    raise exception 'Debes ingresar tu nombre.';
-  end if;
-
-  -- Si seleccionó una persona ya registrada como pareja/hogar, sincronizar el mismo hogar
-  if p_same_household_as_id is not null then
-    select * into v_partner
-    from public.santa_participants
-    where id = p_same_household_as_id and list_id = v_list.id;
-
-    if found then
-      if trim(coalesce(v_partner.household, '')) <> '' then
-        v_household := trim(v_partner.household);
-      else
-        if v_household = '' then
-          v_household := 'Hogar de ' || v_partner.full_name;
-        end if;
-        update public.santa_participants
-        set household = v_household, updated_at = now()
-        where id = v_partner.id;
-      end if;
-    end if;
-  end if;
-
-  loop
-    v_pin := public._generate_pin('NOEL');
-    exit when not exists (
-      select 1 from public.santa_participants where list_id = v_list.id and pin_code = v_pin
-    );
-  end loop;
-
-  v_token := encode(gen_random_bytes(16), 'hex');
-
-  insert into public.santa_participants (
-    list_id, full_name, household, contact, access_token, pin_code,
-    gift_profile, dessert_profile
-  )
-  values (
-    v_list.id,
-    trim(p_full_name),
-    v_household,
-    trim(coalesce(p_contact, '')),
-    v_token,
-    v_pin,
-    coalesce(p_gift_profile, '{}'::jsonb),
-    coalesce(p_dessert_profile, '{}'::jsonb)
-  )
-  returning * into v_participant;
-
-  return jsonb_build_object(
-    'id', v_participant.id,
-    'slug', v_list.slug,
-    'full_name', v_participant.full_name,
-    'household', v_participant.household,
-    'pin_code', v_participant.pin_code,
-    'access_token', v_participant.access_token
-  );
-end;
-$$;
-
-create or replace function public.get_participant_by_access(
-  p_slug text,
-  p_access_code text
-)
-returns jsonb
-language plpgsql
-security definer
-set search_path = public, extensions
-as $$
-declare
-  v_list public.santa_lists;
-  v_participant public.santa_participants;
-  v_code text := trim(coalesce(p_access_code, ''));
-begin
-  select * into v_list
-  from public.santa_lists
-  where lower(slug) = lower(trim(p_slug));
-
-  if not found then
-    raise exception 'Lista familiar no encontrada.';
-  end if;
-
-  select * into v_participant
-  from public.santa_participants
-  where list_id = v_list.id
-    and (access_token = v_code or upper(pin_code) = upper(v_code));
-
-  if not found then
-    raise exception 'Código PIN o enlace personal inválido para esta lista.';
-  end if;
-
-  return jsonb_build_object(
-    'list', jsonb_build_object(
-      'id', v_list.id,
-      'slug', v_list.slug,
-      'name', v_list.name,
-      'family_name', v_list.family_name,
       'event_date', v_list.event_date,
       'budget_amount', v_list.budget_amount,
       'budget_currency', v_list.budget_currency,
@@ -451,20 +316,17 @@ begin
       'access_token', v_participant.access_token,
       'gift_profile', v_participant.gift_profile,
       'dessert_profile', v_participant.dessert_profile,
+      'profile_completed', public._is_profile_completed(v_participant.gift_profile, v_participant.dessert_profile),
       'has_revealed', v_participant.has_revealed
     )
   );
 end;
 $$;
 
-create or replace function public.update_participant_profile(
-  p_slug text,
+create or replace function public.save_participant_preferences(
   p_access_code text,
-  p_full_name text,
-  p_household text default '',
-  p_contact text default '',
-  p_gift_profile jsonb default '{}'::jsonb,
-  p_dessert_profile jsonb default '{}'::jsonb
+  p_gift_profile jsonb,
+  p_dessert_profile jsonb
 )
 returns jsonb
 language plpgsql
@@ -472,77 +334,50 @@ security definer
 set search_path = public, extensions
 as $$
 declare
-  v_list public.santa_lists;
-  v_participant public.santa_participants;
   v_code text := trim(coalesce(p_access_code, ''));
+  v_participant public.santa_participants;
 begin
-  select * into v_list
-  from public.santa_lists
-  where lower(slug) = lower(trim(p_slug));
-
-  if not found then
-    raise exception 'Lista no encontrada.';
-  end if;
-
   update public.santa_participants
   set
-    full_name = coalesce(nullif(trim(p_full_name), ''), full_name),
-    household = trim(coalesce(p_household, '')),
-    contact = trim(coalesce(p_contact, '')),
-    gift_profile = coalesce(p_gift_profile, gift_profile),
-    dessert_profile = coalesce(p_dessert_profile, dessert_profile),
+    gift_profile = coalesce(p_gift_profile, '{}'::jsonb),
+    dessert_profile = coalesce(p_dessert_profile, '{}'::jsonb),
     updated_at = now()
-  where list_id = v_list.id
-    and (access_token = v_code or upper(pin_code) = upper(v_code))
+  where access_token = v_code or upper(pin_code) = upper(v_code)
   returning * into v_participant;
 
   if not found then
-    raise exception 'Código PIN o enlace inválido.';
+    raise exception 'Clave o enlace personal no válido.';
   end if;
 
-  return jsonb_build_object(
-    'id', v_participant.id,
-    'full_name', v_participant.full_name,
-    'household', v_participant.household,
-    'contact', v_participant.contact,
-    'pin_code', v_participant.pin_code,
-    'access_token', v_participant.access_token,
-    'gift_profile', v_participant.gift_profile,
-    'dessert_profile', v_participant.dessert_profile
-  );
+  return public.access_participant_by_code(v_participant.access_token);
 end;
 $$;
 
-create or replace function public.reveal_secret_santa(
-  p_slug text,
-  p_access_code text
-)
+create or replace function public.reveal_secret_santa_by_code(p_access_code text)
 returns jsonb
 language plpgsql
 security definer
 set search_path = public, extensions
 as $$
 declare
-  v_list public.santa_lists;
-  v_giver public.santa_participants;
-  v_receiver public.santa_participants;
   v_code text := trim(coalesce(p_access_code, ''));
+  v_giver public.santa_participants;
+  v_list public.santa_lists;
+  v_receiver public.santa_participants;
 begin
-  select * into v_list
-  from public.santa_lists
-  where lower(slug) = lower(trim(p_slug));
-
-  if not found then
-    raise exception 'Lista no encontrada.';
-  end if;
-
   select * into v_giver
   from public.santa_participants
-  where list_id = v_list.id
-    and (access_token = v_code or upper(pin_code) = upper(v_code));
+  where access_token = v_code or upper(pin_code) = upper(v_code)
+  limit 1;
 
   if not found then
-    raise exception 'Código PIN o enlace personal incorrecto.';
+    raise exception 'Clave o enlace personal incorrecto.';
+  end if;
+
+  select * into v_list from public.santa_lists where id = v_giver.list_id;
+
+  if not public._is_profile_completed(v_giver.gift_profile, v_giver.dessert_profile) then
+    raise exception 'Primero debes completar tus gustos de regalo y postre antes de descubrir a tu Amigo Secreto.';
   end if;
 
   if v_list.status <> 'drawn' then
@@ -564,7 +399,7 @@ begin
   where a.list_id = v_list.id and a.giver_id = v_giver.id;
 
   if not found then
-    raise exception 'No tienes asignación en este sorteo.';
+    raise exception 'Aún no tienes asignación en este sorteo. Avisa al administrador.';
   end if;
 
   update public.santa_participants
@@ -593,7 +428,8 @@ begin
       'full_name', v_receiver.full_name,
       'household', v_receiver.household,
       'gift_profile', v_receiver.gift_profile,
-      'dessert_profile', v_receiver.dessert_profile
+      'dessert_profile', v_receiver.dessert_profile,
+      'profile_completed', public._is_profile_completed(v_receiver.gift_profile, v_receiver.dessert_profile)
     )
   );
 end;
@@ -745,6 +581,7 @@ begin
         'has_revealed', p.has_revealed,
         'gift_completed', (jsonb_typeof(p.gift_profile) = 'object' and p.gift_profile <> '{}'::jsonb),
         'dessert_completed', (jsonb_typeof(p.dessert_profile) = 'object' and p.dessert_profile <> '{}'::jsonb),
+        'profile_completed', public._is_profile_completed(p.gift_profile, p.dessert_profile),
         'created_at', p.created_at
       )
       order by p.created_at asc
@@ -805,6 +642,92 @@ begin
     'participants', v_participants,
     'exclusions', v_exclusions,
     'emergency_logs', v_audit
+  );
+end;
+$$;
+
+-- El administrador registra a cada persona de la familia y recibe su clave/link al instante
+create or replace function public.master_add_participant(
+  p_password text,
+  p_slug text,
+  p_full_name text,
+  p_household text default '',
+  p_contact text default '',
+  p_same_household_as_id uuid default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  v_list public.santa_lists;
+  v_pin text;
+  v_token text;
+  v_household text := trim(coalesce(p_household, ''));
+  v_partner public.santa_participants;
+  v_created public.santa_participants;
+begin
+  perform public._verify_master_admin(p_password);
+
+  select * into v_list from public.santa_lists where lower(slug) = lower(trim(p_slug));
+  if not found then
+    raise exception 'Lista no encontrada.';
+  end if;
+
+  if v_list.status <> 'open' then
+    raise exception 'Reinicia el sorteo antes de agregar nuevas personas a la lista.';
+  end if;
+
+  if trim(coalesce(p_full_name, '')) = '' then
+    raise exception 'Debes escribir el nombre de la persona.';
+  end if;
+
+  if p_same_household_as_id is not null then
+    select * into v_partner
+    from public.santa_participants
+    where id = p_same_household_as_id and list_id = v_list.id;
+
+    if found then
+      if trim(coalesce(v_partner.household, '')) <> '' then
+        v_household := trim(v_partner.household);
+      else
+        if v_household = '' then
+          v_household := 'Hogar de ' || v_partner.full_name;
+        end if;
+        update public.santa_participants
+        set household = v_household, updated_at = now()
+        where id = v_partner.id;
+      end if;
+    end if;
+  end if;
+
+  v_pin := public._generate_unique_pin('NOEL');
+  v_token := encode(gen_random_bytes(16), 'hex');
+
+  insert into public.santa_participants (
+    list_id, full_name, household, contact, access_token, pin_code
+  )
+  values (
+    v_list.id,
+    trim(p_full_name),
+    v_household,
+    trim(coalesce(p_contact, '')),
+    v_token,
+    v_pin
+  )
+  returning * into v_created;
+
+  return jsonb_build_object(
+    'created', jsonb_build_object(
+      'id', v_created.id,
+      'full_name', v_created.full_name,
+      'household', v_created.household,
+      'contact', v_created.contact,
+      'pin_code', v_created.pin_code,
+      'access_token', v_created.access_token
+    ),
+    'dashboard', public.master_get_list_dashboard(p_password, p_slug)
   );
 end;
 $$;
@@ -1145,9 +1068,6 @@ $$;
 
 -- 7. PROTOCOLO DE EMERGENCIA / RIESGO DEL EVENTO (BREAK-GLASS AUDITADO)
 -- ----------------------------------------------------------------------------
--- Solo se usa si ocurre un riesgo real para el evento (baja de última hora,
--- enfermedad, conflicto grave, pérdida total de acceso). Registra auditoría
--- permanente y permite consultar solo a 1 participante o a toda la lista.
 
 create or replace function public.master_activate_emergency_reveal(
   p_password text,
@@ -1238,15 +1158,14 @@ grant execute on function public.admin_is_configured() to anon, authenticated;
 grant execute on function public.admin_setup_profile(text, text) to anon, authenticated;
 grant execute on function public.admin_login(text) to anon, authenticated;
 
-grant execute on function public.get_santa_list_public(text) to anon, authenticated;
-grant execute on function public.register_participant(text, text, text, text, jsonb, jsonb, uuid) to anon, authenticated;
-grant execute on function public.get_participant_by_access(text, text) to anon, authenticated;
-grant execute on function public.update_participant_profile(text, text, text, text, text, jsonb, jsonb) to anon, authenticated;
-grant execute on function public.reveal_secret_santa(text, text) to anon, authenticated;
+grant execute on function public.access_participant_by_code(text) to anon, authenticated;
+grant execute on function public.save_participant_preferences(text, jsonb, jsonb) to anon, authenticated;
+grant execute on function public.reveal_secret_santa_by_code(text) to anon, authenticated;
 
 grant execute on function public.master_get_all_lists(text) to anon, authenticated;
 grant execute on function public.master_create_list(text, text, text, text, date, numeric, text, boolean, text) to anon, authenticated;
 grant execute on function public.master_get_list_dashboard(text, text) to anon, authenticated;
+grant execute on function public.master_add_participant(text, text, text, text, text, uuid) to anon, authenticated;
 grant execute on function public.master_update_list(text, text, text, text, text, date, numeric, text, boolean, text) to anon, authenticated;
 grant execute on function public.master_add_exclusion(text, text, uuid, uuid, boolean) to anon, authenticated;
 grant execute on function public.master_remove_exclusion(text, text, uuid) to anon, authenticated;

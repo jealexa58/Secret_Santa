@@ -4,8 +4,6 @@ import {
   ArrowLeft,
   ArrowRight,
   Calendar,
-  Check,
-  Copy,
   KeyRound,
   Loader2,
   LogOut,
@@ -14,11 +12,9 @@ import {
   ShieldCheck,
   Users,
   Wallet,
-  Wand2,
 } from 'lucide-react';
 import { formatBudget, formatDate, THEME_STYLES } from '../data/questionnaireOptions';
-import { getPersistenceMode, santaService } from '../lib/santaService';
-import { buildListInviteUrl } from '../lib/urlHelpers';
+import { santaService } from '../lib/santaService';
 import type { AdminDashboardData, SantaListSummary } from '../types/santa';
 import { AdminPanel } from './AdminPanel';
 import { CreateListModal } from './CreateListModal';
@@ -28,7 +24,6 @@ interface MasterAdminPortalProps {
   onLoginSuccess: (password: string, adminName: string) => void;
   onLogout: () => void;
   onBackHome: () => void;
-  onPreviewAsFamily: (slug: string) => void;
 }
 
 export function MasterAdminPortal({
@@ -36,7 +31,6 @@ export function MasterAdminPortal({
   onLoginSuccess,
   onLogout,
   onBackHome,
-  onPreviewAsFamily,
 }: MasterAdminPortalProps) {
   const [configured, setConfigured] = useState<boolean | null>(null);
   const [adminNameInput, setAdminNameInput] = useState('');
@@ -45,17 +39,12 @@ export function MasterAdminPortal({
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState('');
 
-  // Authenticated state
   const [lists, setLists] = useState<SantaListSummary[]>([]);
   const [loadingLists, setLoadingLists] = useState(false);
   const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
   const [selectedDashboard, setSelectedDashboard] = useState<AdminDashboardData | null>(null);
   const [loadingDash, setLoadingDash] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
-  const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
-  const [demoNotice, setDemoNotice] = useState('');
-
-  const mode = getPersistenceMode();
 
   useEffect(() => {
     santaService
@@ -138,22 +127,6 @@ export function MasterAdminPortal({
     }
   };
 
-  const handleSeedDemo = async () => {
-    if (!adminSession) return;
-    santaService.seedDemoFamiliesInAdmin(adminSession.password);
-    await loadAllLists(adminSession.password);
-    setDemoNotice(
-      '¡2 listas familiares de ejemplo creadas! Código de ejemplo: familia-morales-navidad (PINs de prueba: NOEL-CAM1, NOEL-MAT2, NOEL-ROS3, NOEL-AND4).'
-    );
-  };
-
-  const copyInvite = async (slug: string) => {
-    await navigator.clipboard.writeText(buildListInviteUrl(slug));
-    setCopiedSlug(slug);
-    setTimeout(() => setCopiedSlug(null), 2000);
-  };
-
-  // 1. UNAUTHENTICATED VIEW (SETUP OR LOGIN)
   if (!adminSession) {
     return (
       <main className="relative z-10 mx-auto max-w-lg px-4 py-12 sm:py-16">
@@ -163,7 +136,7 @@ export function MasterAdminPortal({
           className="mb-4 inline-flex items-center gap-1.5 text-xs font-semibold text-[#D6E5DD] hover:text-[#F5D799]"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
-          Volver al portal familiar
+          Volver al inicio
         </button>
 
         <div className="festive-card overflow-hidden rounded-[2rem]">
@@ -187,7 +160,7 @@ export function MasterAdminPortal({
                     Crear Perfil Administrador
                   </h1>
                   <p className="mt-1 text-xs leading-relaxed text-[#54635B]">
-                    Desde este perfil gestionarás todas las listas navideñas de cada familia de forma privada. Las familias nunca verán que existen otras listas, y ni siquiera tú verás los emparejamientos salvo emergencia.
+                    Desde aquí crearás cada lista familiar, registrarás a sus integrantes, definirás quién no puede salirle a quién y enviarás a cada persona su clave o enlace personal.
                   </p>
                 </div>
 
@@ -259,7 +232,7 @@ export function MasterAdminPortal({
                     Acceso Perfil Administrador
                   </h1>
                   <p className="mt-1 text-xs leading-relaxed text-[#54635B]">
-                    Ingresa tu contraseña maestra para crear y administrar las listas privadas de cada familia.
+                    Ingresa tu contraseña maestra para registrar listas familiares, definir reglas y generar las claves de acceso.
                   </p>
                 </div>
 
@@ -303,7 +276,6 @@ export function MasterAdminPortal({
     );
   }
 
-  // 2. AUTHENTICATED VIEW: SELECTED LIST MANAGEMENT
   if (selectedSlug) {
     return (
       <main className="relative z-10 mx-auto max-w-5xl px-4 py-7 sm:px-6 sm:py-10">
@@ -346,14 +318,12 @@ export function MasterAdminPortal({
               setSelectedDashboard(null);
               loadAllLists(adminSession.password);
             }}
-            onPreviewAsFamily={onPreviewAsFamily}
           />
         )}
       </main>
     );
   }
 
-  // 3. AUTHENTICATED VIEW: MASTER MULTI-LIST DIRECTORY (PRIVATE TO ADMIN)
   return (
     <main className="relative z-10 mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
       <section className="rounded-[2rem] border border-[#E8B85A]/30 bg-gradient-to-br from-[#0E3527]/95 via-[#134232]/95 to-[#1F2C26]/95 p-6 text-white shadow-2xl backdrop-blur-md sm:p-8">
@@ -367,7 +337,7 @@ export function MasterAdminPortal({
               Gestión Privada de Listas Familiares
             </h1>
             <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-[#CFE0D7] sm:text-sm">
-              Solo tú ves este directorio de múltiples familias. Cada familia accede únicamente a su propia lista con su enlace o código, y los sorteos permanecen bloqueados contra spoilers salvo activación del Protocolo de Riesgo.
+              Crea una lista por cada familia, registra a sus integrantes, define las exclusiones, lanza el sorteo y comparte a cada persona su clave o enlace único. Ninguna familia puede ver otras listas.
             </p>
           </div>
 
@@ -381,17 +351,6 @@ export function MasterAdminPortal({
               Crear lista familiar
             </button>
 
-            {mode === 'local-demo' && (
-              <button
-                type="button"
-                onClick={handleSeedDemo}
-                className="inline-flex items-center gap-1.5 rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-xs font-semibold text-white hover:bg-white/20"
-              >
-                <Wand2 className="h-4 w-4 text-[#F5D799]" />
-                Cargar 2 familias demo
-              </button>
-            )}
-
             <button
               type="button"
               onClick={onLogout}
@@ -404,18 +363,10 @@ export function MasterAdminPortal({
         </div>
       </section>
 
-      {demoNotice && (
-        <div className="mt-5 rounded-2xl border border-[#E8B85A]/45 bg-[#FFFBF2] px-4 py-3 text-xs text-[#6E4D14] shadow-md">
-          <strong>✨ Demo creada:</strong> {demoNotice}
-        </div>
-      )}
-
       <section className="mt-8">
-        <div className="flex items-center justify-between">
-          <h2 className="font-display text-2xl font-semibold text-[#FFF8EA]">
-            Listas activas ({lists.length})
-          </h2>
-        </div>
+        <h2 className="font-display text-2xl font-semibold text-[#FFF8EA]">
+          Listas familiares ({lists.length})
+        </h2>
 
         {loadingLists ? (
           <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -430,28 +381,16 @@ export function MasterAdminPortal({
               Aún no has creado listas familiares
             </h3>
             <p className="mx-auto mt-1.5 max-w-md text-xs text-[#54635B]">
-              Crea una lista independiente por cada familia o grupo navideño y comparte a cada uno su enlace privado.
+              Crea tu primera lista familiar para registrar a los participantes, definir reglas y generar sus claves personales.
             </p>
-            <div className="mt-5 flex flex-wrap justify-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => setShowCreateModal(true)}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#0F3D2E] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#15523E]"
-              >
-                <Plus className="h-4 w-4" />
-                Crear primera lista
-              </button>
-              {mode === 'local-demo' && (
-                <button
-                  type="button"
-                  onClick={handleSeedDemo}
-                  className="inline-flex items-center gap-2 rounded-xl border border-[#0F3D2E]/20 bg-white px-4 py-2.5 text-sm font-semibold text-[#0F3D2E]"
-                >
-                  <Wand2 className="h-4 w-4" />
-                  Cargar familias de ejemplo
-                </button>
-              )}
-            </div>
+            <button
+              type="button"
+              onClick={() => setShowCreateModal(true)}
+              className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#0F3D2E] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#15523E]"
+            >
+              <Plus className="h-4 w-4" />
+              Crear primera lista
+            </button>
           </div>
         ) : (
           <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -460,7 +399,8 @@ export function MasterAdminPortal({
               return (
                 <article
                   key={item.id}
-                  className="festive-card group flex flex-col overflow-hidden rounded-3xl transition duration-200 hover:-translate-y-1"
+                  onClick={() => openListDashboard(item.slug)}
+                  className="festive-card group flex cursor-pointer flex-col overflow-hidden rounded-3xl transition duration-200 hover:-translate-y-1"
                 >
                   <div className={`h-2.5 w-full bg-gradient-to-r ${theme.banner}`} />
 
@@ -478,16 +418,13 @@ export function MasterAdminPortal({
                             : 'bg-amber-100 text-amber-900'
                         }`}
                       >
-                        {item.status === 'drawn' ? 'Sorteo listo' : 'Abierta'}
+                        {item.status === 'drawn' ? 'Sorteo listo' : 'En preparación'}
                       </span>
                     </div>
 
                     <h3 className="mt-3 font-display text-xl font-semibold text-[#18221D]">
                       {item.name}
                     </h3>
-                    <p className="mt-1 font-mono text-[11px] text-[#5B6B63]">
-                      Código: <strong>{item.slug}</strong>
-                    </p>
 
                     {(item.emergency_count || 0) > 0 && (
                       <div className="mt-2 inline-flex items-center gap-1 self-start rounded-full bg-red-100 px-2.5 py-0.5 text-[11px] font-bold text-red-800">
@@ -500,7 +437,7 @@ export function MasterAdminPortal({
                       <div className="flex items-center justify-between">
                         <span className="inline-flex items-center gap-1.5">
                           <Users className="h-3.5 w-3.5 text-[#0F3D2E]" />
-                          {item.participant_count} inscritos
+                          {item.participant_count} integrantes
                         </span>
                         <span className="inline-flex items-center gap-1.5">
                           <Wallet className="h-3.5 w-3.5 text-[#C9963B]" />
@@ -508,38 +445,15 @@ export function MasterAdminPortal({
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-1.5 text-[11px] text-[#66756D]">
-                        <Calendar className="h-3.5 w-3.5" />
-                        {formatDate(item.event_date)}
-                      </div>
-
-                      <div className="flex items-center justify-between gap-2 border-t border-[#0F3D2E]/10 pt-3">
-                        <button
-                          type="button"
-                          onClick={() => copyInvite(item.slug)}
-                          className="inline-flex items-center gap-1 rounded-xl border border-[#0F3D2E]/15 bg-white px-3 py-1.5 text-xs font-semibold text-[#0F3D2E] hover:bg-[#FAF6F0]"
-                        >
-                          {copiedSlug === item.slug ? (
-                            <>
-                              <Check className="h-3.5 w-3.5 text-emerald-700" />
-                              Copiado
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="h-3.5 w-3.5" />
-                              Invitar
-                            </>
-                          )}
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => openListDashboard(item.slug)}
-                          className="inline-flex items-center gap-1 rounded-xl bg-[#0F3D2E] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#15523E]"
-                        >
+                      <div className="flex items-center justify-between border-t border-[#0F3D2E]/10 pt-3">
+                        <span className="inline-flex items-center gap-1.5 text-[11px] text-[#66756D]">
+                          <Calendar className="h-3.5 w-3.5" />
+                          {formatDate(item.event_date)}
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-xs font-bold text-[#0F3D2E] group-hover:translate-x-0.5 transition">
                           Gestionar
                           <ArrowRight className="h-3.5 w-3.5" />
-                        </button>
+                        </span>
                       </div>
                     </div>
                   </div>

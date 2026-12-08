@@ -1,16 +1,15 @@
 import { supabase, isSupabaseConfigured } from './supabase';
 import { generateSecretSantaAssignments } from './matching';
 import type {
+  AdminAddParticipantInput,
   AdminDashboardData,
+  CreatedParticipantKey,
   CreateListInput,
   DessertProfile,
   EmergencyAuditLog,
   EmergencyRevealResult,
   GiftProfile,
   ParticipantSelfData,
-  PublicListDetail,
-  RegisterParticipantInput,
-  RegistrationResult,
   RevealResult,
   SantaExclusion,
   SantaListSummary,
@@ -18,10 +17,10 @@ import type {
 } from '../types/santa';
 
 // ============================================================================
-// LOCAL DEMO PERSISTENCE (used automatically when Supabase .env is not set)
+// LOCAL DEMO PERSISTENCE (used only when Supabase is not configured)
 // ============================================================================
 
-const LOCAL_STORAGE_KEY = 'secret_santa_navidad_v2';
+const LOCAL_STORAGE_KEY = 'secret_santa_navidad_v3';
 
 interface LocalAdminConfig {
   admin_name: string;
@@ -29,7 +28,8 @@ interface LocalAdminConfig {
   created_at: string;
 }
 
-interface LocalListRecord extends Omit<SantaListSummary, 'participant_count' | 'emergency_count'> {}
+interface LocalListRecord
+  extends Omit<SantaListSummary, 'participant_count' | 'emergency_count'> {}
 
 interface LocalParticipantRecord {
   id: string;
@@ -39,8 +39,8 @@ interface LocalParticipantRecord {
   contact: string;
   access_token: string;
   pin_code: string;
-  gift_profile: GiftProfile;
-  dessert_profile: DessertProfile;
+  gift_profile: GiftProfile | Record<string, never>;
+  dessert_profile: DessertProfile | Record<string, never>;
   has_revealed: boolean;
   created_at: string;
   updated_at: string;
@@ -108,6 +108,13 @@ function generateSlug(base: string, existingSlugs: Set<string>): string {
   return candidate;
 }
 
+function isProfileDone(gift: unknown, dessert: unknown): boolean {
+  return (
+    Boolean(gift && typeof gift === 'object' && Object.keys(gift as object).length > 0) &&
+    Boolean(dessert && typeof dessert === 'object' && Object.keys(dessert as object).length > 0)
+  );
+}
+
 function loadLocalDB(): LocalDB {
   try {
     const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
@@ -167,18 +174,25 @@ function toSummary(list: LocalListRecord, db: LocalDB): SantaListSummary {
 function buildLocalAdminDashboard(list: LocalListRecord, db: LocalDB): AdminDashboardData {
   const participants = db.participants
     .filter((p) => p.list_id === list.id)
-    .map((p) => ({
-      id: p.id,
-      full_name: p.full_name,
-      household: p.household,
-      contact: p.contact,
-      pin_code: p.pin_code,
-      access_token: p.access_token,
-      has_revealed: p.has_revealed,
-      gift_completed: Boolean(p.gift_profile && Object.keys(p.gift_profile).length > 0),
-      dessert_completed: Boolean(p.dessert_profile && Object.keys(p.dessert_profile).length > 0),
-      created_at: p.created_at,
-    }));
+    .map((p) => {
+      const giftCompleted = Boolean(p.gift_profile && Object.keys(p.gift_profile).length > 0);
+      const dessertCompleted = Boolean(
+        p.dessert_profile && Object.keys(p.dessert_profile).length > 0
+      );
+      return {
+        id: p.id,
+        full_name: p.full_name,
+        household: p.household,
+        contact: p.contact,
+        pin_code: p.pin_code,
+        access_token: p.access_token,
+        has_revealed: p.has_revealed,
+        gift_completed: giftCompleted,
+        dessert_completed: dessertCompleted,
+        profile_completed: giftCompleted && dessertCompleted,
+        created_at: p.created_at,
+      };
+    });
 
   const exclusions = db.exclusions
     .filter((e) => e.list_id === list.id)
@@ -277,137 +291,11 @@ export const santaService = {
     return { ok: true, admin_name: cfg.admin_name };
   },
 
-  // ---------------- FAMILY / PARTICIPANT ACCESS (SCOPED TO 1 LIST) ----------------
+  // ---------------- DIRECT PARTICIPANT ACCESS (BY KEY / PERSONAL LINK) ----------------
 
-  async getListPublic(slug: string): Promise<PublicListDetail> {
+  async accessParticipantByCode(accessCode: string): Promise<ParticipantSelfData> {
     if (supabase) {
-      const { data, error } = await supabase.rpc('get_santa_list_public', {
-        p_slug: slug,
-      });
-      if (error) unwrapRpcError(error);
-      return data as PublicListDetail;
-    }
-
-    const db = loadLocalDB();
-    const list = db.lists.find((l) => l.slug.toLowerCase() === slug.trim().toLowerCase());
-    if (!list) {
-      throw new Error('No encontramos ninguna lista familiar con ese código.');
-    }
-
-    const participants = db.participants
-      .filter((p) => p.list_id === list.id)
-      .map((p) => ({
-        id: p.id,
-        full_name: p.full_name,
-        household: p.household,
-        has_revealed: p.has_revealed,
-        gift_completed: Boolean(p.gift_profile && Object.keys(p.gift_profile).length > 0),
-        dessert_completed: Boolean(p.dessert_profile && Object.keys(p.dessert_profile).length > 0),
-        created_at: p.created_at,
-      }));
-
-    return {
-      list: toSummary(list, db),
-      participants,
-    };
-  },
-
-  async registerParticipant(input: RegisterParticipantInput): Promise<RegistrationResult> {
-    if (supabase) {
-      const baseParams = {
-        p_slug: input.slug,
-        p_full_name: input.full_name,
-        p_household: input.household,
-        p_contact: input.contact,
-        p_gift_profile: input.gift_profile,
-        p_dessert_profile: input.dessert_profile,
-      };
-
-      if (input.same_household_as_id) {
-        const { data, error } = await supabase.rpc('register_participant', {
-          ...baseParams,
-          p_same_household_as_id: input.same_household_as_id,
-        });
-        if (!error) return data as RegistrationResult;
-        // Fallback to 6-param RPC if schema hasn't been updated with p_same_household_as_id yet
-        if (!error.message?.includes('register_participant')) {
-          unwrapRpcError(error);
-        }
-      }
-
-      const { data, error } = await supabase.rpc('register_participant', baseParams);
-      if (error) unwrapRpcError(error);
-      return data as RegistrationResult;
-    }
-
-    const db = loadLocalDB();
-    const list = db.lists.find(
-      (l) => l.slug.toLowerCase() === input.slug.trim().toLowerCase()
-    );
-    if (!list) throw new Error('Lista familiar no encontrada.');
-    if (list.status !== 'open') {
-      throw new Error(
-        'Esta lista ya realizó el sorteo. Contacta al administrador si necesitas unirte.'
-      );
-    }
-
-    let resolvedHousehold = input.household.trim();
-    if (input.same_household_as_id) {
-      const partner = db.participants.find(
-        (p) => p.id === input.same_household_as_id && p.list_id === list.id
-      );
-      if (partner) {
-        if (partner.household.trim()) {
-          resolvedHousehold = partner.household.trim();
-        } else {
-          const shared = resolvedHousehold || `Hogar de ${partner.full_name}`;
-          partner.household = shared;
-          resolvedHousehold = shared;
-        }
-      }
-    }
-
-    const existingPins = new Set(
-      db.participants.filter((p) => p.list_id === list.id).map((p) => p.pin_code)
-    );
-    let pin = '';
-    do {
-      pin = randomPin('NOEL');
-    } while (existingPins.has(pin));
-
-    const now = new Date().toISOString();
-    const record: LocalParticipantRecord = {
-      id: randomId(),
-      list_id: list.id,
-      full_name: input.full_name.trim(),
-      household: resolvedHousehold,
-      contact: input.contact.trim(),
-      access_token: randomToken(32),
-      pin_code: pin,
-      gift_profile: input.gift_profile,
-      dessert_profile: input.dessert_profile,
-      has_revealed: false,
-      created_at: now,
-      updated_at: now,
-    };
-
-    db.participants.push(record);
-    saveLocalDB(db);
-
-    return {
-      id: record.id,
-      slug: list.slug,
-      full_name: record.full_name,
-      household: record.household,
-      pin_code: record.pin_code,
-      access_token: record.access_token,
-    };
-  },
-
-  async getParticipantByAccess(slug: string, accessCode: string): Promise<ParticipantSelfData> {
-    if (supabase) {
-      const { data, error } = await supabase.rpc('get_participant_by_access', {
-        p_slug: slug,
+      const { data, error } = await supabase.rpc('access_participant_by_code', {
         p_access_code: accessCode,
       });
       if (error) unwrapRpcError(error);
@@ -415,16 +303,19 @@ export const santaService = {
     }
 
     const db = loadLocalDB();
-    const list = db.lists.find((l) => l.slug.toLowerCase() === slug.trim().toLowerCase());
-    if (!list) throw new Error('Lista familiar no encontrada.');
-
     const code = accessCode.trim();
     const p = db.participants.find(
       (item) =>
-        item.list_id === list.id &&
-        (item.access_token === code || item.pin_code.toUpperCase() === code.toUpperCase())
+        item.access_token === code || item.pin_code.toUpperCase() === code.toUpperCase()
     );
-    if (!p) throw new Error('Código PIN o enlace personal inválido para esta lista.');
+    if (!p) {
+      throw new Error(
+        'Clave o enlace personal no válido. Verifica los datos que te envió el organizador.'
+      );
+    }
+
+    const list = db.lists.find((l) => l.id === p.list_id);
+    if (!list) throw new Error('Lista no encontrada.');
 
     return {
       list: {
@@ -432,6 +323,7 @@ export const santaService = {
         slug: list.slug,
         name: list.name,
         family_name: list.family_name,
+        description: list.description,
         event_date: list.event_date,
         budget_amount: list.budget_amount,
         budget_currency: list.budget_currency,
@@ -446,63 +338,48 @@ export const santaService = {
         contact: p.contact,
         pin_code: p.pin_code,
         access_token: p.access_token,
-        gift_profile: p.gift_profile,
-        dessert_profile: p.dessert_profile,
+        gift_profile: p.gift_profile as GiftProfile,
+        dessert_profile: p.dessert_profile as DessertProfile,
+        profile_completed: isProfileDone(p.gift_profile, p.dessert_profile),
         has_revealed: p.has_revealed,
       },
     };
   },
 
-  async updateParticipantProfile(
-    slug: string,
+  async saveParticipantPreferences(
     accessCode: string,
-    updates: {
-      full_name: string;
-      household: string;
-      contact: string;
-      gift_profile: GiftProfile;
-      dessert_profile: DessertProfile;
-    }
-  ): Promise<void> {
+    giftProfile: GiftProfile,
+    dessertProfile: DessertProfile
+  ): Promise<ParticipantSelfData> {
     if (supabase) {
-      const { error } = await supabase.rpc('update_participant_profile', {
-        p_slug: slug,
+      const { data, error } = await supabase.rpc('save_participant_preferences', {
         p_access_code: accessCode,
-        p_full_name: updates.full_name,
-        p_household: updates.household,
-        p_contact: updates.contact,
-        p_gift_profile: updates.gift_profile,
-        p_dessert_profile: updates.dessert_profile,
+        p_gift_profile: giftProfile,
+        p_dessert_profile: dessertProfile,
       });
       if (error) unwrapRpcError(error);
-      return;
+      return data as ParticipantSelfData;
     }
 
     const db = loadLocalDB();
-    const list = db.lists.find((l) => l.slug.toLowerCase() === slug.trim().toLowerCase());
-    if (!list) throw new Error('Lista no encontrada.');
-
     const code = accessCode.trim();
     const p = db.participants.find(
       (item) =>
-        item.list_id === list.id &&
-        (item.access_token === code || item.pin_code.toUpperCase() === code.toUpperCase())
+        item.access_token === code || item.pin_code.toUpperCase() === code.toUpperCase()
     );
-    if (!p) throw new Error('Código PIN o enlace inválido.');
+    if (!p) throw new Error('Clave o enlace personal no válido.');
 
-    p.full_name = updates.full_name.trim() || p.full_name;
-    p.household = updates.household.trim();
-    p.contact = updates.contact.trim();
-    p.gift_profile = updates.gift_profile;
-    p.dessert_profile = updates.dessert_profile;
+    p.gift_profile = giftProfile;
+    p.dessert_profile = dessertProfile;
     p.updated_at = new Date().toISOString();
     saveLocalDB(db);
+
+    return this.accessParticipantByCode(p.access_token);
   },
 
-  async revealSecretSanta(slug: string, accessCode: string): Promise<RevealResult> {
+  async revealSecretSantaByCode(accessCode: string): Promise<RevealResult> {
     if (supabase) {
-      const { data, error } = await supabase.rpc('reveal_secret_santa', {
-        p_slug: slug,
+      const { data, error } = await supabase.rpc('reveal_secret_santa_by_code', {
         p_access_code: accessCode,
       });
       if (error) unwrapRpcError(error);
@@ -510,16 +387,21 @@ export const santaService = {
     }
 
     const db = loadLocalDB();
-    const list = db.lists.find((l) => l.slug.toLowerCase() === slug.trim().toLowerCase());
-    if (!list) throw new Error('Lista no encontrada.');
-
     const code = accessCode.trim();
     const giver = db.participants.find(
       (item) =>
-        item.list_id === list.id &&
-        (item.access_token === code || item.pin_code.toUpperCase() === code.toUpperCase())
+        item.access_token === code || item.pin_code.toUpperCase() === code.toUpperCase()
     );
-    if (!giver) throw new Error('Código PIN o enlace personal incorrecto.');
+    if (!giver) throw new Error('Clave o enlace personal incorrecto.');
+
+    const list = db.lists.find((l) => l.id === giver.list_id);
+    if (!list) throw new Error('Lista no encontrada.');
+
+    if (!isProfileDone(giver.gift_profile, giver.dessert_profile)) {
+      throw new Error(
+        'Primero debes completar tus gustos de regalo y postre antes de descubrir a tu Amigo Secreto.'
+      );
+    }
 
     if (list.status !== 'drawn') {
       return {
@@ -542,7 +424,7 @@ export const santaService = {
       : null;
 
     if (!receiver) {
-      throw new Error('No tienes asignación en este sorteo.');
+      throw new Error('Aún no tienes asignación en este sorteo. Avisa al administrador.');
     }
 
     giver.has_revealed = true;
@@ -569,13 +451,14 @@ export const santaService = {
         id: receiver.id,
         full_name: receiver.full_name,
         household: receiver.household,
-        gift_profile: receiver.gift_profile,
-        dessert_profile: receiver.dessert_profile,
+        gift_profile: receiver.gift_profile as GiftProfile,
+        dessert_profile: receiver.dessert_profile as DessertProfile,
+        profile_completed: isProfileDone(receiver.gift_profile, receiver.dessert_profile),
       },
     };
   },
 
-  // ---------------- MASTER ADMIN LIST MANAGEMENT ----------------
+  // ---------------- MASTER ADMIN LIST & MEMBER MANAGEMENT ----------------
 
   async masterGetAllLists(password: string): Promise<SantaListSummary[]> {
     if (supabase) {
@@ -651,6 +534,89 @@ export const santaService = {
     const list = db.lists.find((l) => l.slug.toLowerCase() === slug.trim().toLowerCase());
     if (!list) throw new Error('Lista no encontrada.');
     return buildLocalAdminDashboard(list, db);
+  },
+
+  async masterAddParticipant(
+    password: string,
+    slug: string,
+    input: AdminAddParticipantInput
+  ): Promise<{ created: CreatedParticipantKey; dashboard: AdminDashboardData }> {
+    if (supabase) {
+      const { data, error } = await supabase.rpc('master_add_participant', {
+        p_password: password,
+        p_slug: slug,
+        p_full_name: input.full_name,
+        p_household: input.household,
+        p_contact: input.contact,
+        p_same_household_as_id: input.same_household_as_id || null,
+      });
+      if (error) unwrapRpcError(error);
+      return data as { created: CreatedParticipantKey; dashboard: AdminDashboardData };
+    }
+
+    const db = loadLocalDB();
+    assertLocalMasterAdmin(db, password);
+    const list = db.lists.find((l) => l.slug.toLowerCase() === slug.trim().toLowerCase());
+    if (!list) throw new Error('Lista no encontrada.');
+    if (list.status !== 'open') {
+      throw new Error('Reinicia el sorteo antes de agregar nuevas personas a la lista.');
+    }
+    if (!input.full_name.trim()) {
+      throw new Error('Debes escribir el nombre de la persona.');
+    }
+
+    let resolvedHousehold = input.household.trim();
+    if (input.same_household_as_id) {
+      const partner = db.participants.find(
+        (p) => p.id === input.same_household_as_id && p.list_id === list.id
+      );
+      if (partner) {
+        if (partner.household.trim()) {
+          resolvedHousehold = partner.household.trim();
+        } else {
+          const shared = resolvedHousehold || `Hogar de ${partner.full_name}`;
+          partner.household = shared;
+          resolvedHousehold = shared;
+        }
+      }
+    }
+
+    const existingPins = new Set(db.participants.map((p) => p.pin_code.toUpperCase()));
+    let pin = '';
+    do {
+      pin = randomPin('NOEL');
+    } while (existingPins.has(pin));
+
+    const now = new Date().toISOString();
+    const record: LocalParticipantRecord = {
+      id: randomId(),
+      list_id: list.id,
+      full_name: input.full_name.trim(),
+      household: resolvedHousehold,
+      contact: input.contact.trim(),
+      access_token: randomToken(32),
+      pin_code: pin,
+      gift_profile: {},
+      dessert_profile: {},
+      has_revealed: false,
+      created_at: now,
+      updated_at: now,
+    };
+
+    db.participants.push(record);
+    saveLocalDB(db);
+
+    return {
+      created: {
+        id: record.id,
+        full_name: record.full_name,
+        household: record.household,
+        contact: record.contact,
+        pin_code: record.pin_code,
+        access_token: record.access_token,
+      },
+      dashboard: buildLocalAdminDashboard(list, db),
+    };
   },
 
   async masterUpdateList(
@@ -984,203 +950,5 @@ export const santaService = {
       activated_at: now,
       assignments,
     };
-  },
-
-  /**
-   * Seeds 2 demo family lists in Local Demo Mode (only called from inside Admin Panel).
-   */
-  seedDemoFamiliesInAdmin(password: string): { slug1: string; slug2: string } {
-    const db = loadLocalDB();
-    assertLocalMasterAdmin(db, password);
-
-    if (db.lists.some((l) => l.slug === 'familia-morales-navidad')) {
-      return { slug1: 'familia-morales-navidad', slug2: 'primos-nochebuena-2026' };
-    }
-
-    const now = new Date().toISOString();
-    const list1Id = randomId();
-    const list2Id = randomId();
-
-    db.lists.push(
-      {
-        id: list1Id,
-        slug: 'familia-morales-navidad',
-        name: 'Intercambio Nochebuena 2026',
-        family_name: 'Familia Morales',
-        description:
-          'Cada quien trae el regalo envuelto y el postre favorito de su Amigo Secreto para compartir después de la cena.',
-        event_date: '2026-12-24',
-        budget_amount: 120000,
-        budget_currency: 'COP',
-        prevent_same_household: true,
-        theme_color: 'pine',
-        status: 'open',
-        drawn_at: null,
-        created_at: now,
-      },
-      {
-        id: list2Id,
-        slug: 'primos-nochebuena-2026',
-        name: 'Amigo Secreto de Primos',
-        family_name: 'Los Primos Rojas',
-        description: 'Regalo divertido + postre individual para la novena del 20 de diciembre.',
-        event_date: '2026-12-20',
-        budget_amount: 60000,
-        budget_currency: 'COP',
-        prevent_same_household: false,
-        theme_color: 'cranberry',
-        status: 'open',
-        drawn_at: null,
-        created_at: now,
-      }
-    );
-
-    const samplePeople: Array<{
-      list_id: string;
-      full_name: string;
-      household: string;
-      pin_code: string;
-      gift_profile: GiftProfile;
-      dessert_profile: DessertProfile;
-    }> = [
-      {
-        list_id: list1Id,
-        full_name: 'Camila Morales',
-        household: 'Casa Camila y Mateo',
-        pin_code: 'NOEL-CAM1',
-        gift_profile: {
-          categories: ['libros', 'hogar', 'gastronomia'],
-          giftStyle: 'capricho',
-          clothingSize: 'M',
-          shoeSize: '38',
-          favoriteColors: 'Verde oliva, beige y dorado',
-          hobbiesAndClues:
-            'Me encanta leer novelas históricas, el café de especialidad y las velas aromáticas.',
-          wishlist: [
-            { title: 'Prensa francesa pequeña o molinillo manual', link: '' },
-            { title: 'Vela artesanal aroma vainilla y canela', link: '' },
-          ],
-          avoidGifts: 'Perfumes dulces fuertes ni adornos navideños grandes.',
-        },
-        dessert_profile: {
-          flavors: ['cafe', 'chocolate', 'queso'],
-          dessertTypes: ['torta', 'individual'],
-          sweetnessLevel: 'equilibrado',
-          dietaryRestrictions: ['sin_lactosa'],
-          customAllergies: 'Prefiero postres deslactosados o con leche de almendras.',
-          favoriteDrink: 'cafe',
-          dreamDessert: 'Tiramisú clásico o cheesecake de frutos rojos deslactosado',
-          avoidDesserts: 'Pasas o coco rallado.',
-        },
-      },
-      {
-        list_id: list1Id,
-        full_name: 'Mateo Díaz',
-        household: 'Casa Camila y Mateo',
-        pin_code: 'NOEL-MAT2',
-        gift_profile: {
-          categories: ['tecnologia', 'juegos', 'deportes'],
-          giftStyle: 'util',
-          clothingSize: 'L',
-          shoeSize: '42',
-          favoriteColors: 'Azul marino, gris y negro',
-          hobbiesAndClues:
-            'Salgo a trotar los fines de semana y colecciono juegos de mesa rápidos.',
-          wishlist: [
-            { title: 'Juego de mesa Código Secreto o Azul', link: '' },
-            { title: 'Termo deportivo de acero inoxidable', link: '' },
-          ],
-          avoidGifts: 'Corbatas o camisas formales.',
-        },
-        dessert_profile: {
-          flavors: ['chocolate', 'vainilla_caramelo'],
-          dessertTypes: ['galletas', 'frio'],
-          sweetnessLevel: 'goloso',
-          dietaryRestrictions: ['ninguna'],
-          customAllergies: '',
-          favoriteDrink: 'leche',
-          dreamDessert: 'Brownie melcochudo con helado de vainilla y salsa de arequipe',
-          avoidDesserts: 'Postres muy ácidos de limón.',
-        },
-      },
-      {
-        list_id: list1Id,
-        full_name: 'Abuela Rosa',
-        household: 'Casa Abuelos',
-        pin_code: 'NOEL-ROS3',
-        gift_profile: {
-          categories: ['hogar', 'ropa', 'cuidado'],
-          giftStyle: 'personalizado',
-          clothingSize: 'M',
-          shoeSize: '36',
-          favoriteColors: 'Vino tinto, azul cielo y crema',
-          hobbiesAndClues: 'Amo cuidar mis orquídeas, tejer y tomar té en las tardes.',
-          wishlist: [
-            { title: 'Pashmina suave en tono crema o vino', link: '' },
-            { title: 'Taza bonita con infusor de té', link: '' },
-          ],
-          avoidGifts: 'Objetos muy pesados o tecnología complicada.',
-        },
-        dessert_profile: {
-          flavors: ['frutas', 'navideno', 'tres_leches'],
-          dessertTypes: ['tarta', 'torta'],
-          sweetnessLevel: 'suave',
-          dietaryRestrictions: ['sin_azucar'],
-          customAllergies: 'Apto para controlar azúcar (endulzado con stevia o fruta natural).',
-          favoriteDrink: 'te',
-          dreamDessert: 'Pie de manzana tibio sin azúcar añadida o natilla suave',
-          avoidDesserts: 'Chocolates muy empalagosos.',
-        },
-      },
-      {
-        list_id: list1Id,
-        full_name: 'Tío Andrés',
-        household: 'Casa Tío Andrés',
-        pin_code: 'NOEL-AND4',
-        gift_profile: {
-          categories: ['gastronomia', 'ropa', 'experiencias'],
-          giftStyle: 'util',
-          clothingSize: 'XL',
-          shoeSize: '43',
-          favoriteColors: 'Verde bosque, café y negro',
-          hobbiesAndClues: 'Fanático de los asados los domingos y del buen vino tinto.',
-          wishlist: [
-            { title: 'Delantal de lona para parrilla', link: '' },
-            { title: 'Botella de vino Malbec o Carmenere', link: '' },
-          ],
-          avoidGifts: 'Libros largos (casi no tengo tiempo de leer).',
-        },
-        dessert_profile: {
-          flavors: ['frutos_secos', 'chocolate', 'navideno'],
-          dessertTypes: ['chocolates', 'torta'],
-          sweetnessLevel: 'equilibrado',
-          dietaryRestrictions: ['ninguna'],
-          customAllergies: '',
-          favoriteDrink: 'vino',
-          dreamDessert: 'Turrón blando de almendra o torta de zanahoria con nueces',
-          avoidDesserts: 'Gelatinas.',
-        },
-      },
-    ];
-
-    for (const p of samplePeople) {
-      db.participants.push({
-        id: randomId(),
-        list_id: p.list_id,
-        full_name: p.full_name,
-        household: p.household,
-        contact: '',
-        access_token: randomToken(32),
-        pin_code: p.pin_code,
-        gift_profile: p.gift_profile,
-        dessert_profile: p.dessert_profile,
-        has_revealed: false,
-        created_at: now,
-        updated_at: now,
-      });
-    }
-
-    saveLocalDB(db);
-    return { slug1: 'familia-morales-navidad', slug2: 'primos-nochebuena-2026' };
   },
 };
