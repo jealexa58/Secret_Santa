@@ -5,6 +5,7 @@ import {
   ArrowRight,
   CakeSlice,
   Check,
+  ChevronDown,
   Copy,
   Gift,
   KeyRound,
@@ -15,6 +16,8 @@ import {
   Sparkles,
   Trash2,
   User,
+  Users,
+  X,
 } from 'lucide-react';
 import {
   createEmptyDessertProfile,
@@ -32,13 +35,15 @@ import { buildPersonalAccessUrl, buildWhatsAppShareUrl } from '../lib/urlHelpers
 import type {
   DessertProfile,
   GiftProfile,
+  PublicParticipant,
   RegistrationResult,
   SantaListSummary,
 } from '../types/santa';
 
 interface QuestionnaireWizardProps {
   list: Pick<SantaListSummary, 'slug' | 'name' | 'family_name' | 'prevent_same_household'>;
-  existingHouseholds?: string[];
+  existingParticipants?: PublicParticipant[];
+  currentParticipantId?: string;
   mode: 'register' | 'edit';
   initialValues?: {
     full_name: string;
@@ -56,7 +61,8 @@ interface QuestionnaireWizardProps {
 
 export function QuestionnaireWizard({
   list,
-  existingHouseholds = [],
+  existingParticipants = [],
+  currentParticipantId,
   mode,
   initialValues,
   accessCodeForEdit,
@@ -68,6 +74,8 @@ export function QuestionnaireWizard({
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [fullName, setFullName] = useState(initialValues?.full_name || '');
   const [household, setHousehold] = useState(initialValues?.household || '');
+  const [selectedPartnerId, setSelectedPartnerId] = useState<string | null>(null);
+  const [partnerDropdownOpen, setPartnerDropdownOpen] = useState(false);
   const [contact, setContact] = useState(initialValues?.contact || '');
 
   const [giftProfile, setGiftProfile] = useState<GiftProfile>(() => {
@@ -93,9 +101,25 @@ export function QuestionnaireWizard({
   const [registrationResult, setRegistrationResult] = useState<RegistrationResult | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
-  const uniqueHouseholds = Array.from(
-    new Set(existingHouseholds.map((h) => h.trim()).filter(Boolean))
+  const otherParticipants = existingParticipants.filter(
+    (p) => p.id !== currentParticipantId
   );
+
+  const selectedPartner = otherParticipants.find((p) => p.id === selectedPartnerId) || null;
+
+  const handleSelectPartner = (person: PublicParticipant | null) => {
+    setPartnerDropdownOpen(false);
+    if (!person) {
+      setSelectedPartnerId(null);
+      return;
+    }
+    setSelectedPartnerId(person.id);
+    if (person.household.trim()) {
+      setHousehold(person.household.trim());
+    } else {
+      setHousehold(`Hogar de ${person.full_name}`);
+    }
+  };
 
   const toggleMulti = (current: string[], value: string, max?: number): string[] => {
     if (current.includes(value)) {
@@ -207,6 +231,7 @@ export function QuestionnaireWizard({
           contact: contact.trim(),
           gift_profile: cleanedGift,
           dessert_profile: dessertProfile,
+          same_household_as_id: selectedPartnerId,
         });
         setRegistrationResult(res);
         onRegistered?.(res);
@@ -433,41 +458,127 @@ export function QuestionnaireWizard({
                 <label className="mb-1.5 block text-xs font-semibold text-[#2A3530]">
                   Hogar / Sub-familia / Pareja {list.prevent_same_household ? '(recomendado)' : '(opcional)'}
                 </label>
+
+                {/* Botón desplegable de personas ya registradas en la lista */}
+                {otherParticipants.length > 0 && (
+                  <div className="relative mb-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setPartnerDropdownOpen((v) => !v)}
+                      className={`flex w-full items-center justify-between gap-2 rounded-2xl border px-4 py-3 text-left text-sm transition ${
+                        selectedPartner
+                          ? 'border-[#0F3D2E] bg-[#0F3D2E]/6 text-[#0F3D2E]'
+                          : 'border-[#0F3D2E]/20 bg-white text-[#2A3530] hover:border-[#0F3D2E]/45'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2 truncate">
+                        <Users className="h-4 w-4 shrink-0 text-[#0F3D2E]" />
+                        {selectedPartner ? (
+                          <span className="truncate font-semibold">
+                            Mismo hogar / pareja de: {selectedPartner.full_name}
+                            {selectedPartner.household ? ` (🏠 ${selectedPartner.household})` : ''}
+                          </span>
+                        ) : (
+                          <span className="text-xs font-medium text-[#4B5B53]">
+                            Seleccionar pareja o familiar ya registrado en la lista ({otherParticipants.length})
+                          </span>
+                        )}
+                      </span>
+                      <ChevronDown
+                        className={`h-4 w-4 shrink-0 text-[#0F3D2E] transition-transform ${
+                          partnerDropdownOpen ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </button>
+
+                    {partnerDropdownOpen && (
+                      <>
+                        <div
+                          className="fixed inset-0 z-20"
+                          onClick={() => setPartnerDropdownOpen(false)}
+                        />
+                        <div className="absolute left-0 right-0 z-30 mt-1.5 max-h-60 overflow-y-auto rounded-2xl border border-[#0F3D2E]/18 bg-white p-1.5 shadow-xl">
+                          <button
+                            type="button"
+                            onClick={() => handleSelectPartner(null)}
+                            className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-medium text-[#54635B] hover:bg-[#FAF6F0]"
+                          >
+                            <span>Ninguno — escribir un hogar nuevo abajo</span>
+                            {!selectedPartner && <Check className="h-3.5 w-3.5 text-[#0F3D2E]" />}
+                          </button>
+
+                          <div className="my-1 border-t border-[#0F3D2E]/10" />
+
+                          {otherParticipants.map((person) => {
+                            const isSelected = selectedPartnerId === person.id;
+                            return (
+                              <button
+                                key={person.id}
+                                type="button"
+                                onClick={() => handleSelectPartner(person)}
+                                className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left transition ${
+                                  isSelected
+                                    ? 'bg-[#0F3D2E] text-white'
+                                    : 'text-[#18221D] hover:bg-[#FAF6F0]'
+                                }`}
+                              >
+                                <div className="min-w-0">
+                                  <p className="truncate text-sm font-semibold">
+                                    {person.full_name}
+                                  </p>
+                                  <p
+                                    className={`truncate text-[11px] ${
+                                      isSelected ? 'text-[#F5D799]' : 'text-[#54635B]'
+                                    }`}
+                                  >
+                                    {person.household
+                                      ? `🏠 ${person.household}`
+                                      : 'Sin nombre de hogar aún (se vincularán automáticamente)'}
+                                  </p>
+                                </div>
+                                {isSelected && <Check className="h-4 w-4 shrink-0 text-[#F5D799]" />}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </>
+                    )}
+                  </div>
+                )}
+
+                {selectedPartner && (
+                  <div className="mb-2.5 flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
+                    <span>
+                      ✅ Compartirás hogar con <strong>{selectedPartner.full_name}</strong> para que no se saquen entre sí.
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedPartnerId(null);
+                        setHousehold('');
+                      }}
+                      className="rounded-full p-0.5 hover:bg-emerald-200/60"
+                      aria-label="Quitar selección"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                )}
+
                 <input
                   type="text"
                   value={household}
-                  onChange={(e) => setHousehold(e.target.value)}
-                  placeholder="Ej. Casa Camila y Mateo"
+                  onChange={(e) => {
+                    setHousehold(e.target.value);
+                    if (selectedPartnerId) setSelectedPartnerId(null);
+                  }}
+                  placeholder="O escribe el nombre de tu hogar (ej. Casa Camila y Mateo)"
                   className="w-full rounded-2xl border border-[#0F3D2E]/18 bg-[#FAF6F0] px-4 py-3 text-sm outline-none focus:border-[#0F3D2E] focus:bg-white focus:ring-2 focus:ring-[#0F3D2E]/15"
                 />
                 {list.prevent_same_household && (
                   <p className="mt-1.5 text-[11px] text-[#54635B]">
-                    🏠 Esta lista tiene activa la regla de hogar: quienes escriban el mismo hogar no se sacarán entre sí.
+                    🏠 Esta lista tiene activa la regla de hogar: quienes compartan hogar o pareja no se sacarán entre sí.
                   </p>
-                )}
-
-                {uniqueHouseholds.length > 0 && (
-                  <div className="mt-2.5">
-                    <p className="text-[11px] font-medium text-[#54635B]">
-                      O selecciona un hogar ya registrado:
-                    </p>
-                    <div className="mt-1.5 flex flex-wrap gap-1.5">
-                      {uniqueHouseholds.map((h) => (
-                        <button
-                          key={h}
-                          type="button"
-                          onClick={() => setHousehold(h)}
-                          className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
-                            household.toLowerCase() === h.toLowerCase()
-                              ? 'border-[#0F3D2E] bg-[#0F3D2E] text-white'
-                              : 'border-[#0F3D2E]/15 bg-[#FAF6F0] text-[#0F3D2E] hover:bg-[#0F3D2E]/8'
-                          }`}
-                        >
-                          🏠 {h}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
                 )}
               </div>
 

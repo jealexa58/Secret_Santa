@@ -33,7 +33,7 @@ import {
 } from '../data/questionnaireOptions';
 import { santaService } from '../lib/santaService';
 import { buildPersonalAccessUrl } from '../lib/urlHelpers';
-import type { ParticipantSelfData, RevealResult } from '../types/santa';
+import type { ParticipantSelfData, PublicParticipant, RevealResult } from '../types/santa';
 import { QuestionnaireWizard } from './QuestionnaireWizard';
 
 interface PersonalAccessViewProps {
@@ -48,6 +48,7 @@ export function PersonalAccessView({
   onBackToList,
 }: PersonalAccessViewProps) {
   const [selfData, setSelfData] = useState<ParticipantSelfData | null>(null);
+  const [listParticipants, setListParticipants] = useState<PublicParticipant[]>([]);
   const [revealData, setRevealData] = useState<RevealResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [revealing, setRevealing] = useState(false);
@@ -61,8 +62,12 @@ export function PersonalAccessView({
     setLoading(true);
     setError('');
     try {
-      const data = await santaService.getParticipantByAccess(slug, accessCode);
+      const [data, publicDetail] = await Promise.all([
+        santaService.getParticipantByAccess(slug, accessCode),
+        santaService.getListPublic(slug).catch(() => null),
+      ]);
       setSelfData(data);
+      setListParticipants(publicDetail?.participants || []);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo validar tu acceso personal.');
     } finally {
@@ -144,6 +149,8 @@ export function PersonalAccessView({
           family_name: selfData.list.family_name,
           prevent_same_household: false,
         }}
+        existingParticipants={listParticipants}
+        currentParticipantId={selfData.participant.id}
         mode="edit"
         accessCodeForEdit={selfData.participant.access_token}
         initialValues={{

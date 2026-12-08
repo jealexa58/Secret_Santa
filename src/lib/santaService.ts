@@ -314,14 +314,28 @@ export const santaService = {
 
   async registerParticipant(input: RegisterParticipantInput): Promise<RegistrationResult> {
     if (supabase) {
-      const { data, error } = await supabase.rpc('register_participant', {
+      const baseParams = {
         p_slug: input.slug,
         p_full_name: input.full_name,
         p_household: input.household,
         p_contact: input.contact,
         p_gift_profile: input.gift_profile,
         p_dessert_profile: input.dessert_profile,
-      });
+      };
+
+      if (input.same_household_as_id) {
+        const { data, error } = await supabase.rpc('register_participant', {
+          ...baseParams,
+          p_same_household_as_id: input.same_household_as_id,
+        });
+        if (!error) return data as RegistrationResult;
+        // Fallback to 6-param RPC if schema hasn't been updated with p_same_household_as_id yet
+        if (!error.message?.includes('register_participant')) {
+          unwrapRpcError(error);
+        }
+      }
+
+      const { data, error } = await supabase.rpc('register_participant', baseParams);
       if (error) unwrapRpcError(error);
       return data as RegistrationResult;
     }
@@ -337,6 +351,22 @@ export const santaService = {
       );
     }
 
+    let resolvedHousehold = input.household.trim();
+    if (input.same_household_as_id) {
+      const partner = db.participants.find(
+        (p) => p.id === input.same_household_as_id && p.list_id === list.id
+      );
+      if (partner) {
+        if (partner.household.trim()) {
+          resolvedHousehold = partner.household.trim();
+        } else {
+          const shared = resolvedHousehold || `Hogar de ${partner.full_name}`;
+          partner.household = shared;
+          resolvedHousehold = shared;
+        }
+      }
+    }
+
     const existingPins = new Set(
       db.participants.filter((p) => p.list_id === list.id).map((p) => p.pin_code)
     );
@@ -350,7 +380,7 @@ export const santaService = {
       id: randomId(),
       list_id: list.id,
       full_name: input.full_name.trim(),
-      household: input.household.trim(),
+      household: resolvedHousehold,
       contact: input.contact.trim(),
       access_token: randomToken(32),
       pin_code: pin,

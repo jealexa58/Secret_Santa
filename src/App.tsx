@@ -124,7 +124,7 @@ export function App() {
         {route.view === 'join' && (
           <QuestionnaireWizard
             list={route.detail.list}
-            existingHouseholds={route.detail.participants.map((p) => p.household)}
+            existingParticipants={route.detail.participants}
             mode="register"
             onCancel={() => navigate({ view: 'list', slug: route.detail.list.slug })}
             onOpenPersonalSpace={(slug, accessToken) =>

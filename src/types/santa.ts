@@ -173,4 +173,5 @@ export interface RegisterParticipantInput {
   contact: string;
   gift_profile: GiftProfile;
   dessert_profile: DessertProfile;
+  same_household_as_id?: string | null;
 }

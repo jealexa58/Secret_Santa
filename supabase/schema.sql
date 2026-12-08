@@ -302,13 +302,16 @@ begin
 end;
 $$;
 
+drop function if exists public.register_participant(text, text, text, text, jsonb, jsonb);
+
 create or replace function public.register_participant(
   p_slug text,
   p_full_name text,
   p_household text default '',
   p_contact text default '',
   p_gift_profile jsonb default '{}'::jsonb,
-  p_dessert_profile jsonb default '{}'::jsonb
+  p_dessert_profile jsonb default '{}'::jsonb,
+  p_same_household_as_id uuid default null
 )
 returns jsonb
 language plpgsql
@@ -319,6 +322,8 @@ declare
   v_list public.santa_lists;
   v_pin text;
   v_token text;
+  v_household text := trim(coalesce(p_household, ''));
+  v_partner public.santa_participants;
   v_participant public.santa_participants;
 begin
   select * into v_list
@@ -337,6 +342,26 @@ begin
     raise exception 'Debes ingresar tu nombre.';
   end if;
 
+  -- Si seleccionó una persona ya registrada como pareja/hogar, sincronizar el mismo hogar
+  if p_same_household_as_id is not null then
+    select * into v_partner
+    from public.santa_participants
+    where id = p_same_household_as_id and list_id = v_list.id;
+
+    if found then
+      if trim(coalesce(v_partner.household, '')) <> '' then
+        v_household := trim(v_partner.household);
+      else
+        if v_household = '' then
+          v_household := 'Hogar de ' || v_partner.full_name;
+        end if;
+        update public.santa_participants
+        set household = v_household, updated_at = now()
+        where id = v_partner.id;
+      end if;
+    end if;
+  end if;
+
   loop
     v_pin := public._generate_pin('NOEL');
     exit when not exists (
@@ -353,7 +378,7 @@ begin
   values (
     v_list.id,
     trim(p_full_name),
-    trim(coalesce(p_household, '')),
+    v_household,
     trim(coalesce(p_contact, '')),
     v_token,
     v_pin,
@@ -1214,7 +1239,7 @@ grant execute on function public.admin_setup_profile(text, text) to anon, authen
 grant execute on function public.admin_login(text) to anon, authenticated;
 
 grant execute on function public.get_santa_list_public(text) to anon, authenticated;
-grant execute on function public.register_participant(text, text, text, text, jsonb, jsonb) to anon, authenticated;
+grant execute on function public.register_participant(text, text, text, text, jsonb, jsonb, uuid) to anon, authenticated;
 grant execute on function public.get_participant_by_access(text, text) to anon, authenticated;
 grant execute on function public.update_participant_profile(text, text, text, text, text, jsonb, jsonb) to anon, authenticated;
 grant execute on function public.reveal_secret_santa(text, text) to anon, authenticated;
