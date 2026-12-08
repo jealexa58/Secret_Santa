@@ -33,6 +33,7 @@ create table if not exists public.santa_lists (
   family_name text not null,
   description text not null default '',
   event_date date,
+  budget_min numeric(12, 2),
   budget_amount numeric(12, 2),
   budget_currency text not null default 'COP',
   prevent_same_household boolean not null default true,
@@ -95,6 +96,10 @@ create index if not exists idx_santa_participants_pin on public.santa_participan
 create index if not exists idx_santa_exclusions_list on public.santa_exclusions(list_id);
 create index if not exists idx_santa_assignments_list on public.santa_assignments(list_id);
 create index if not exists idx_santa_emergency_audit_list on public.santa_emergency_audit(list_id);
+
+-- Migración idempotente para proyectos que ya ejecutaron una versión previa
+alter table public.santa_lists
+  add column if not exists budget_min numeric(12, 2);
 
 -- 2. SEGURIDAD (ROW LEVEL SECURITY)
 -- ----------------------------------------------------------------------------
@@ -301,6 +306,7 @@ begin
       'family_name', v_list.family_name,
       'description', v_list.description,
       'event_date', v_list.event_date,
+      'budget_min', v_list.budget_min,
       'budget_amount', v_list.budget_amount,
       'budget_currency', v_list.budget_currency,
       'theme_color', v_list.theme_color,
@@ -413,6 +419,7 @@ begin
       'name', v_list.name,
       'family_name', v_list.family_name,
       'event_date', v_list.event_date,
+      'budget_min', v_list.budget_min,
       'budget_amount', v_list.budget_amount,
       'budget_currency', v_list.budget_currency,
       'theme_color', v_list.theme_color
@@ -458,6 +465,7 @@ begin
         'family_name', l.family_name,
         'description', l.description,
         'event_date', l.event_date,
+        'budget_min', l.budget_min,
         'budget_amount', l.budget_amount,
         'budget_currency', l.budget_currency,
         'prevent_same_household', l.prevent_same_household,
@@ -478,6 +486,8 @@ begin
 end;
 $$;
 
+drop function if exists public.master_create_list(text, text, text, text, date, numeric, text, boolean, text);
+
 create or replace function public.master_create_list(
   p_password text,
   p_name text,
@@ -487,7 +497,8 @@ create or replace function public.master_create_list(
   p_budget_amount numeric default null,
   p_budget_currency text default 'COP',
   p_prevent_same_household boolean default true,
-  p_theme_color text default 'pine'
+  p_theme_color text default 'pine',
+  p_budget_min numeric default null
 )
 returns jsonb
 language plpgsql
@@ -504,11 +515,15 @@ begin
     raise exception 'El nombre de la lista y la familia son obligatorios.';
   end if;
 
+  if p_budget_min is not null and p_budget_amount is not null and p_budget_min > p_budget_amount then
+    raise exception 'El presupuesto mínimo no puede ser mayor que el presupuesto máximo.';
+  end if;
+
   v_slug := public._generate_slug(p_family_name || '-' || p_name);
 
   insert into public.santa_lists (
     slug, name, family_name, description, event_date,
-    budget_amount, budget_currency, prevent_same_household, theme_color
+    budget_min, budget_amount, budget_currency, prevent_same_household, theme_color
   )
   values (
     v_slug,
@@ -516,6 +531,7 @@ begin
     trim(p_family_name),
     trim(coalesce(p_description, '')),
     p_event_date,
+    p_budget_min,
     p_budget_amount,
     coalesce(nullif(trim(p_budget_currency), ''), 'COP'),
     coalesce(p_prevent_same_household, true),
@@ -530,6 +546,7 @@ begin
     'family_name', v_list.family_name,
     'description', v_list.description,
     'event_date', v_list.event_date,
+    'budget_min', v_list.budget_min,
     'budget_amount', v_list.budget_amount,
     'budget_currency', v_list.budget_currency,
     'prevent_same_household', v_list.prevent_same_household,
@@ -629,6 +646,7 @@ begin
       'family_name', v_list.family_name,
       'description', v_list.description,
       'event_date', v_list.event_date,
+      'budget_min', v_list.budget_min,
       'budget_amount', v_list.budget_amount,
       'budget_currency', v_list.budget_currency,
       'prevent_same_household', v_list.prevent_same_household,
@@ -732,6 +750,8 @@ begin
 end;
 $$;
 
+drop function if exists public.master_update_list(text, text, text, text, text, date, numeric, text, boolean, text);
+
 create or replace function public.master_update_list(
   p_password text,
   p_slug text,
@@ -742,7 +762,8 @@ create or replace function public.master_update_list(
   p_budget_amount numeric,
   p_budget_currency text,
   p_prevent_same_household boolean,
-  p_theme_color text
+  p_theme_color text,
+  p_budget_min numeric default null
 )
 returns jsonb
 language plpgsql
@@ -752,12 +773,17 @@ as $$
 begin
   perform public._verify_master_admin(p_password);
 
+  if p_budget_min is not null and p_budget_amount is not null and p_budget_min > p_budget_amount then
+    raise exception 'El presupuesto mínimo no puede ser mayor que el presupuesto máximo.';
+  end if;
+
   update public.santa_lists
   set
     name = coalesce(nullif(trim(p_name), ''), name),
     family_name = coalesce(nullif(trim(p_family_name), ''), family_name),
     description = trim(coalesce(p_description, '')),
     event_date = p_event_date,
+    budget_min = p_budget_min,
     budget_amount = p_budget_amount,
     budget_currency = coalesce(nullif(trim(p_budget_currency), ''), budget_currency),
     prevent_same_household = coalesce(p_prevent_same_household, prevent_same_household),
@@ -1163,10 +1189,10 @@ grant execute on function public.save_participant_preferences(text, jsonb, jsonb
 grant execute on function public.reveal_secret_santa_by_code(text) to anon, authenticated;
 
 grant execute on function public.master_get_all_lists(text) to anon, authenticated;
-grant execute on function public.master_create_list(text, text, text, text, date, numeric, text, boolean, text) to anon, authenticated;
+grant execute on function public.master_create_list(text, text, text, text, date, numeric, text, boolean, text, numeric) to anon, authenticated;
 grant execute on function public.master_get_list_dashboard(text, text) to anon, authenticated;
 grant execute on function public.master_add_participant(text, text, text, text, text, uuid) to anon, authenticated;
-grant execute on function public.master_update_list(text, text, text, text, text, date, numeric, text, boolean, text) to anon, authenticated;
+grant execute on function public.master_update_list(text, text, text, text, text, date, numeric, text, boolean, text, numeric) to anon, authenticated;
 grant execute on function public.master_add_exclusion(text, text, uuid, uuid, boolean) to anon, authenticated;
 grant execute on function public.master_remove_exclusion(text, text, uuid) to anon, authenticated;
 grant execute on function public.master_delete_participant(text, text, uuid) to anon, authenticated;

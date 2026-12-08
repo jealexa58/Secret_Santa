@@ -35,6 +35,7 @@ export interface SantaListSummary {
   family_name: string;
   description: string;
   event_date: string | null;
+  budget_min: number | null;
   budget_amount: number | null;
   budget_currency: string;
   prevent_same_household: boolean;
@@ -115,6 +116,7 @@ export interface ParticipantSelfData {
     family_name: string;
     description: string;
     event_date: string | null;
+    budget_min: number | null;
     budget_amount: number | null;
     budget_currency: string;
     theme_color: ThemeColor;
@@ -142,6 +144,7 @@ export interface RevealResult {
     name: string;
     family_name: string;
     event_date: string | null;
+    budget_min: number | null;
     budget_amount: number | null;
     budget_currency: string;
     theme_color: ThemeColor;
@@ -167,6 +170,7 @@ export interface CreateListInput {
   family_name: string;
   description: string;
   event_date: string | null;
+  budget_min: number | null;
   budget_amount: number | null;
   budget_currency: string;
   prevent_same_household: boolean;

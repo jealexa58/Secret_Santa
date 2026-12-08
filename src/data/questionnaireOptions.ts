@@ -182,8 +182,7 @@ export function getOptionLabel(list: OptionItem[], id: string): string {
   return found ? `${found.emoji} ${found.label}` : id;
 }
 
-export function formatBudget(amount: number | null, currency: string): string {
-  if (amount == null || Number.isNaN(amount)) return 'Sin tope definido';
+function formatMoney(amount: number, currency: string): string {
   try {
     return new Intl.NumberFormat('es-CO', {
       style: 'currency',
@@ -193,6 +192,26 @@ export function formatBudget(amount: number | null, currency: string): string {
   } catch {
     return `${currency} ${amount.toLocaleString('es-CO')}`;
   }
+}
+
+export function formatBudget(
+  minAmount: number | null | undefined,
+  maxAmount: number | null | undefined,
+  currency: string
+): string {
+  const hasMin = minAmount != null && !Number.isNaN(minAmount);
+  const hasMax = maxAmount != null && !Number.isNaN(maxAmount);
+
+  if (hasMin && hasMax) {
+    return `${formatMoney(minAmount, currency)} – ${formatMoney(maxAmount, currency)}`;
+  }
+  if (hasMin) {
+    return `Desde ${formatMoney(minAmount, currency)}`;
+  }
+  if (hasMax) {
+    return `Hasta ${formatMoney(maxAmount, currency)}`;
+  }
+  return 'Sin presupuesto definido';
 }
 
 export function formatDate(dateStr: string | null): string {

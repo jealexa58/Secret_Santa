@@ -21,7 +21,8 @@ export function CreateListModal({
   const [familyName, setFamilyName] = useState('');
   const [description, setDescription] = useState('');
   const [eventDate, setEventDate] = useState('2026-12-24');
-  const [budgetAmount, setBudgetAmount] = useState('');
+  const [budgetMin, setBudgetMin] = useState('');
+  const [budgetMax, setBudgetMax] = useState('');
   const [budgetCurrency, setBudgetCurrency] = useState('COP');
   const [preventSameHousehold, setPreventSameHousehold] = useState(true);
   const [themeColor, setThemeColor] = useState<ThemeColor>('pine');
@@ -36,7 +37,8 @@ export function CreateListModal({
     setFamilyName('');
     setDescription('');
     setEventDate('2026-12-24');
-    setBudgetAmount('');
+    setBudgetMin('');
+    setBudgetMax('');
     setBudgetCurrency('COP');
     setPreventSameHousehold(true);
     setThemeColor('pine');
@@ -52,15 +54,28 @@ export function CreateListModal({
       return;
     }
 
+    const parsedMin = budgetMin.trim() ? Number(budgetMin) : null;
+    const parsedMax = budgetMax.trim() ? Number(budgetMax) : null;
+    if (
+      parsedMin != null &&
+      !Number.isNaN(parsedMin) &&
+      parsedMax != null &&
+      !Number.isNaN(parsedMax) &&
+      parsedMin > parsedMax
+    ) {
+      setError('El presupuesto mínimo no puede ser mayor que el presupuesto máximo.');
+      return;
+    }
+
     setSubmitting(true);
     try {
-      const parsedBudget = budgetAmount.trim() ? Number(budgetAmount) : null;
       const list = await santaService.masterCreateList(adminPassword, {
         name: name.trim(),
         family_name: familyName.trim(),
         description: description.trim(),
         event_date: eventDate || null,
-        budget_amount: parsedBudget && !Number.isNaN(parsedBudget) ? parsedBudget : null,
+        budget_min: parsedMin != null && !Number.isNaN(parsedMin) ? parsedMin : null,
+        budget_amount: parsedMax != null && !Number.isNaN(parsedMax) ? parsedMax : null,
         budget_currency: budgetCurrency,
         prevent_same_household: preventSameHousehold,
         theme_color: themeColor,
@@ -148,7 +163,7 @@ export function CreateListModal({
             />
           </div>
 
-          <div className="grid gap-3.5 sm:grid-cols-3">
+          <div className="grid gap-3.5 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-xs font-semibold text-[#2A3530]">
                 Fecha del evento
@@ -162,21 +177,6 @@ export function CreateListModal({
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-[#2A3530]">
-                Presupuesto sugerido
-              </label>
-              <input
-                type="number"
-                min={0}
-                step="any"
-                value={budgetAmount}
-                onChange={(e) => setBudgetAmount(e.target.value)}
-                placeholder="Ej. 100000"
-                className="w-full rounded-xl border border-[#0F3D2E]/15 bg-white px-3 py-2.5 text-sm outline-none focus:border-[#0F3D2E]"
-              />
-            </div>
-
-            <div>
               <label className="mb-1 block text-xs font-semibold text-[#2A3530]">Moneda</label>
               <select
                 value={budgetCurrency}
@@ -185,10 +185,42 @@ export function CreateListModal({
               >
                 {CURRENCIES.map((c) => (
                   <option key={c.code} value={c.code}>
-                    {c.code}
+                    {c.label}
                   </option>
                 ))}
               </select>
+            </div>
+          </div>
+
+          <div className="grid gap-3.5 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[#2A3530]">
+                Presupuesto mínimo del regalo
+              </label>
+              <input
+                type="number"
+                min={0}
+                step="any"
+                value={budgetMin}
+                onChange={(e) => setBudgetMin(e.target.value)}
+                placeholder="Ej. 50000"
+                className="w-full rounded-xl border border-[#0F3D2E]/15 bg-white px-3 py-2.5 text-sm outline-none focus:border-[#0F3D2E]"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[#2A3530]">
+                Presupuesto máximo del regalo
+              </label>
+              <input
+                type="number"
+                min={0}
+                step="any"
+                value={budgetMax}
+                onChange={(e) => setBudgetMax(e.target.value)}
+                placeholder="Ej. 100000"
+                className="w-full rounded-xl border border-[#0F3D2E]/15 bg-white px-3 py-2.5 text-sm outline-none focus:border-[#0F3D2E]"
+              />
             </div>
           </div>
 

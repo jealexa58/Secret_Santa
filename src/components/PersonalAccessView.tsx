@@ -214,7 +214,7 @@ export function PersonalAccessView({ accessCode, onBackHome }: PersonalAccessVie
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <Wallet className="h-3.5 w-3.5 text-[#C9963B]" />
-                Presupuesto: {formatBudget(list.budget_amount, list.budget_currency)}
+                Presupuesto regalo: {formatBudget(list.budget_min, list.budget_amount, list.budget_currency)}
               </span>
             </div>
           </div>

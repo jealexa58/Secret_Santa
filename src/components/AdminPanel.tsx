@@ -85,6 +85,9 @@ export function AdminPanel({
   const [editFamily, setEditFamily] = useState(list.family_name);
   const [editDesc, setEditDesc] = useState(list.description);
   const [editDate, setEditDate] = useState(list.event_date || '');
+  const [editBudgetMin, setEditBudgetMin] = useState(
+    list.budget_min != null ? String(list.budget_min) : ''
+  );
   const [editBudget, setEditBudget] = useState(
     list.budget_amount != null ? String(list.budget_amount) : ''
   );
@@ -253,15 +256,28 @@ export function AdminPanel({
     e.preventDefault();
     setError('');
     setNotice('');
+    const parsedMin = editBudgetMin.trim() ? Number(editBudgetMin) : null;
+    const parsedMax = editBudget.trim() ? Number(editBudget) : null;
+    if (
+      parsedMin != null &&
+      !Number.isNaN(parsedMin) &&
+      parsedMax != null &&
+      !Number.isNaN(parsedMax) &&
+      parsedMin > parsedMax
+    ) {
+      setError('El presupuesto mínimo no puede ser mayor que el presupuesto máximo.');
+      return;
+    }
+
     setBusy(true);
     try {
-      const parsedBudget = editBudget.trim() ? Number(editBudget) : null;
       const updated = await santaService.masterUpdateList(adminPassword, slug, {
         name: editName,
         family_name: editFamily,
         description: editDesc,
         event_date: editDate || null,
-        budget_amount: parsedBudget && !Number.isNaN(parsedBudget) ? parsedBudget : null,
+        budget_min: parsedMin != null && !Number.isNaN(parsedMin) ? parsedMin : null,
+        budget_amount: parsedMax != null && !Number.isNaN(parsedMax) ? parsedMax : null,
         budget_currency: editCurrency,
         prevent_same_household: editHouseholdRule,
         theme_color: editTheme,
@@ -421,7 +437,7 @@ export function AdminPanel({
             />
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div>
               <label className="mb-1 block text-xs font-semibold text-[#2A3530]">Fecha</label>
               <input
@@ -433,12 +449,29 @@ export function AdminPanel({
             </div>
             <div>
               <label className="mb-1 block text-xs font-semibold text-[#2A3530]">
-                Presupuesto
+                Presupuesto mínimo
               </label>
               <input
                 type="number"
+                min={0}
+                step="any"
+                value={editBudgetMin}
+                onChange={(e) => setEditBudgetMin(e.target.value)}
+                placeholder="Ej. 50000"
+                className="w-full rounded-xl border border-[#0F3D2E]/15 bg-white px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[#2A3530]">
+                Presupuesto máximo
+              </label>
+              <input
+                type="number"
+                min={0}
+                step="any"
                 value={editBudget}
                 onChange={(e) => setEditBudget(e.target.value)}
+                placeholder="Ej. 100000"
                 className="w-full rounded-xl border border-[#0F3D2E]/15 bg-white px-3 py-2 text-sm"
               />
             </div>

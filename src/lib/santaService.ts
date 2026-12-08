@@ -325,6 +325,7 @@ export const santaService = {
         family_name: list.family_name,
         description: list.description,
         event_date: list.event_date,
+        budget_min: list.budget_min ?? null,
         budget_amount: list.budget_amount,
         budget_currency: list.budget_currency,
         theme_color: list.theme_color,
@@ -437,6 +438,7 @@ export const santaService = {
         name: list.name,
         family_name: list.family_name,
         event_date: list.event_date,
+        budget_min: list.budget_min ?? null,
         budget_amount: list.budget_amount,
         budget_currency: list.budget_currency,
         theme_color: list.theme_color,
@@ -477,6 +479,14 @@ export const santaService = {
   },
 
   async masterCreateList(password: string, input: CreateListInput): Promise<SantaListSummary> {
+    if (
+      input.budget_min != null &&
+      input.budget_amount != null &&
+      input.budget_min > input.budget_amount
+    ) {
+      throw new Error('El presupuesto mínimo no puede ser mayor que el presupuesto máximo.');
+    }
+
     if (supabase) {
       const { data, error } = await supabase.rpc('master_create_list', {
         p_password: password,
@@ -484,6 +494,7 @@ export const santaService = {
         p_family_name: input.family_name,
         p_description: input.description,
         p_event_date: input.event_date || null,
+        p_budget_min: input.budget_min,
         p_budget_amount: input.budget_amount,
         p_budget_currency: input.budget_currency,
         p_prevent_same_household: input.prevent_same_household,
@@ -505,6 +516,7 @@ export const santaService = {
       family_name: input.family_name.trim(),
       description: input.description.trim(),
       event_date: input.event_date || null,
+      budget_min: input.budget_min,
       budget_amount: input.budget_amount,
       budget_currency: input.budget_currency || 'COP',
       prevent_same_household: input.prevent_same_household,
@@ -627,12 +639,21 @@ export const santaService = {
       family_name: string;
       description: string;
       event_date: string | null;
+      budget_min: number | null;
       budget_amount: number | null;
       budget_currency: string;
       prevent_same_household: boolean;
       theme_color: ThemeColor;
     }
   ): Promise<AdminDashboardData> {
+    if (
+      updates.budget_min != null &&
+      updates.budget_amount != null &&
+      updates.budget_min > updates.budget_amount
+    ) {
+      throw new Error('El presupuesto mínimo no puede ser mayor que el presupuesto máximo.');
+    }
+
     if (supabase) {
       const { data, error } = await supabase.rpc('master_update_list', {
         p_password: password,
@@ -641,6 +662,7 @@ export const santaService = {
         p_family_name: updates.family_name,
         p_description: updates.description,
         p_event_date: updates.event_date || null,
+        p_budget_min: updates.budget_min,
         p_budget_amount: updates.budget_amount,
         p_budget_currency: updates.budget_currency,
         p_prevent_same_household: updates.prevent_same_household,
@@ -659,6 +681,7 @@ export const santaService = {
     list.family_name = updates.family_name.trim() || list.family_name;
     list.description = updates.description.trim();
     list.event_date = updates.event_date || null;
+    list.budget_min = updates.budget_min;
     list.budget_amount = updates.budget_amount;
     list.budget_currency = updates.budget_currency || list.budget_currency;
     list.prevent_same_household = updates.prevent_same_household;

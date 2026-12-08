@@ -472,7 +472,7 @@ export function MasterAdminPortal({
                         </span>
                         <span className="inline-flex items-center gap-1.5">
                           <Wallet className="h-3.5 w-3.5 text-[#C9963B]" />
-                          {formatBudget(item.budget_amount, item.budget_currency)}
+                          {formatBudget(item.budget_min, item.budget_amount, item.budget_currency)}
                         </span>
                       </div>
 

@@ -17,6 +17,7 @@ import {
   DESSERT_FLAVORS,
   DESSERT_TYPES,
   DIETARY_RESTRICTIONS,
+  formatBudget,
   SWEETNESS_LEVELS,
 } from '../data/questionnaireOptions';
 import { santaService } from '../lib/santaService';
@@ -248,6 +249,12 @@ export function QuestionnaireWizard({
                 <p className="mt-1 text-sm text-[#4B5B53]">
                   Tus respuestas le darán pistas claras a tu Amigo Secreto sin arruinar la sorpresa.
                 </p>
+                {(list.budget_min != null || list.budget_amount != null) && (
+                  <p className="mt-2 inline-flex items-center gap-1.5 rounded-xl border border-[#D4A359]/40 bg-[#FFFBF2] px-3 py-1.5 text-xs font-bold text-[#6E490E] sm:text-sm">
+                    💰 Presupuesto del regalo:{' '}
+                    {formatBudget(list.budget_min, list.budget_amount, list.budget_currency)}
+                  </p>
+                )}
               </div>
 
               <div className="grid gap-3.5 sm:grid-cols-3">
