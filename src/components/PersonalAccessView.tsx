@@ -28,9 +28,6 @@ import {
   formatBudget,
   formatDate,
   getOptionLabel,
-  GIFT_CATEGORIES,
-  GIFT_STYLES,
-  PAIRING_DRINKS,
   SWEETNESS_LEVELS,
 } from '../data/questionnaireOptions';
 import { santaService } from '../lib/santaService';
@@ -377,33 +374,6 @@ export function PersonalAccessView({ accessCode, onBackHome }: PersonalAccessVie
                   </div>
 
                   <div className="mt-5 space-y-4 text-sm">
-                    {receiver.gift_profile?.giftStyle && (
-                      <div className="rounded-2xl bg-[#FAF6F0] p-3.5">
-                        <p className="text-[11px] font-semibold uppercase tracking-wider text-[#54635B]">
-                          Estilo preferido
-                        </p>
-                        <p className="mt-1 font-semibold text-[#0F3D2E]">
-                          {getOptionLabel(GIFT_STYLES, receiver.gift_profile.giftStyle)}
-                        </p>
-                      </div>
-                    )}
-
-                    {receiver.gift_profile?.categories?.length > 0 && (
-                      <div>
-                        <p className="text-xs font-semibold text-[#54635B]">Categorías favoritas</p>
-                        <div className="mt-2 flex flex-wrap gap-1.5">
-                          {receiver.gift_profile.categories.map((cat) => (
-                            <span
-                              key={cat}
-                              className="rounded-full bg-[#0F3D2E]/8 px-3 py-1 text-xs font-semibold text-[#0F3D2E]"
-                            >
-                              {getOptionLabel(GIFT_CATEGORIES, cat)}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
                     {(receiver.gift_profile?.clothingSize ||
                       receiver.gift_profile?.shoeSize ||
                       receiver.gift_profile?.favoriteColors) && (
@@ -571,31 +541,18 @@ export function PersonalAccessView({ accessCode, onBackHome }: PersonalAccessVie
                       </div>
                     )}
 
-                    <div className="grid grid-cols-2 gap-2.5 rounded-2xl border border-[#0F3D2E]/10 p-3.5 text-xs">
-                      <div>
-                        <p className="text-[10px] font-semibold uppercase text-[#66756D]">
-                          Nivel de dulzor
-                        </p>
-                        <p className="mt-1 font-bold text-[#18221D]">
-                          {SWEETNESS_LEVELS.find(
-                            (s) => s.id === receiver.dessert_profile?.sweetnessLevel
-                          )?.emoji || '✨'}{' '}
-                          {SWEETNESS_LEVELS.find(
-                            (s) => s.id === receiver.dessert_profile?.sweetnessLevel
-                          )?.label || 'Equilibrado'}
-                        </p>
-                      </div>
-                      <div className="border-l border-[#0F3D2E]/10 pl-3">
-                        <p className="text-[10px] font-semibold uppercase text-[#66756D]">
-                          Bebida ideal
-                        </p>
-                        <p className="mt-1 font-bold text-[#18221D]">
-                          {getOptionLabel(
-                            PAIRING_DRINKS,
-                            receiver.dessert_profile?.favoriteDrink || 'cualquiera'
-                          )}
-                        </p>
-                      </div>
+                    <div className="rounded-2xl border border-[#0F3D2E]/10 bg-[#FAF6F0] p-3.5 text-xs">
+                      <p className="text-[10px] font-semibold uppercase text-[#66756D]">
+                        Nivel de dulzor preferido
+                      </p>
+                      <p className="mt-1 font-bold text-[#18221D]">
+                        {SWEETNESS_LEVELS.find(
+                          (s) => s.id === receiver.dessert_profile?.sweetnessLevel
+                        )?.emoji || '✨'}{' '}
+                        {SWEETNESS_LEVELS.find(
+                          (s) => s.id === receiver.dessert_profile?.sweetnessLevel
+                        )?.label || 'Equilibrado'}
+                      </p>
                     </div>
 
                     {receiver.dessert_profile?.avoidDesserts && (

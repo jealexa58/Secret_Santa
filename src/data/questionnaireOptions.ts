@@ -154,7 +154,7 @@ export const THEME_STYLES: Record<
 export function createEmptyGiftProfile(): GiftProfile {
   return {
     categories: [],
-    giftStyle: 'util',
+    giftStyle: '',
     clothingSize: '',
     shoeSize: '',
     favoriteColors: '',
@@ -171,7 +171,7 @@ export function createEmptyDessertProfile(): DessertProfile {
     sweetnessLevel: 'equilibrado',
     dietaryRestrictions: ['ninguna'],
     customAllergies: '',
-    favoriteDrink: 'cafe',
+    favoriteDrink: '',
     dreamDessert: '',
     avoidDesserts: '',
   };

@@ -60,7 +60,6 @@ export function App() {
         onToggleSnow={() => setSnowEnabled((v) => !v)}
         onGoHome={() => navigate({ view: 'home' })}
         onOpenAdmin={() => navigate({ view: 'admin' })}
-        onOpenSetupModal={() => setShowSetupModal(true)}
       />
 
       <div className="relative z-10 flex-1">
@@ -84,6 +83,7 @@ export function App() {
               navigate({ view: 'home' });
             }}
             onBackHome={() => navigate({ view: 'home' })}
+            onOpenSetupModal={() => setShowSetupModal(true)}
           />
         )}
 

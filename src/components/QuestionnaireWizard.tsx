@@ -17,9 +17,6 @@ import {
   DESSERT_FLAVORS,
   DESSERT_TYPES,
   DIETARY_RESTRICTIONS,
-  GIFT_CATEGORIES,
-  GIFT_STYLES,
-  PAIRING_DRINKS,
   SWEETNESS_LEVELS,
 } from '../data/questionnaireOptions';
 import { santaService } from '../lib/santaService';
@@ -120,12 +117,14 @@ export function QuestionnaireWizard({
   const goNextStep = () => {
     setError('');
     if (
-      giftProfile.categories.length === 0 &&
       !giftProfile.hobbiesAndClues.trim() &&
-      !giftProfile.wishlist.some((w) => w.title.trim())
+      !giftProfile.wishlist.some((w) => w.title.trim()) &&
+      !giftProfile.clothingSize.trim() &&
+      !giftProfile.shoeSize.trim() &&
+      !giftProfile.favoriteColors.trim()
     ) {
       setError(
-        'Selecciona al menos una categoría o escribe una pista/idea para ayudar a tu Amigo Secreto con tu regalo.'
+        'Completa al menos tus tallas/colores, pasatiempos o una idea de regalo para ayudar a tu Amigo Secreto.'
       );
       return;
     }
@@ -240,82 +239,21 @@ export function QuestionnaireWizard({
           {step === 1 && (
             <div className="space-y-6">
               <div>
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#0F3D2E]/8 px-2.5 py-0.5 text-xs font-semibold text-[#0F3D2E]">
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#0F3D2E]/10 px-3 py-1 text-xs font-bold text-[#0F3D2E]">
                   🎁 Perfil de Regalo
                 </span>
-                <h2 className="mt-2 font-display text-xl text-[#0F3D2E]">
+                <h2 className="mt-2.5 font-display text-2xl text-[#0F3D2E] sm:text-3xl">
                   ¿Qué te haría ilusión recibir de regalo?
                 </h2>
-                <p className="mt-1 text-xs text-[#54635B]">
+                <p className="mt-1 text-sm text-[#4B5B53]">
                   Tus respuestas le darán pistas claras a tu Amigo Secreto sin arruinar la sorpresa.
                 </p>
               </div>
 
-              <div>
-                <label className="mb-2 block text-xs font-semibold text-[#2A3530]">
-                  1. ¿Qué categorías de regalo te gustan más? (elige hasta 4)
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  {GIFT_CATEGORIES.map((cat) => {
-                    const selected = giftProfile.categories.includes(cat.id);
-                    return (
-                      <button
-                        key={cat.id}
-                        type="button"
-                        onClick={() =>
-                          setGiftProfile((prev) => ({
-                            ...prev,
-                            categories: toggleMulti(prev.categories, cat.id, 4),
-                          }))
-                        }
-                        className={`flex items-center gap-2 rounded-2xl border px-3.5 py-2.5 text-left text-xs font-semibold transition ${
-                          selected
-                            ? 'border-[#0F3D2E] bg-[#0F3D2E] text-white shadow-sm'
-                            : 'border-[#0F3D2E]/12 bg-[#FAF6F0] text-[#26322C] hover:border-[#0F3D2E]/35 hover:bg-white'
-                        }`}
-                      >
-                        <span className="text-base">{cat.emoji}</span>
-                        <span>{cat.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div>
-                <label className="mb-2 block text-xs font-semibold text-[#2A3530]">
-                  2. ¿Qué tipo de detalle prefieres?
-                </label>
-                <div className="grid gap-2.5 sm:grid-cols-2">
-                  {GIFT_STYLES.map((style) => {
-                    const selected = giftProfile.giftStyle === style.id;
-                    return (
-                      <button
-                        key={style.id}
-                        type="button"
-                        onClick={() =>
-                          setGiftProfile((prev) => ({ ...prev, giftStyle: style.id }))
-                        }
-                        className={`rounded-2xl border p-3.5 text-left transition ${
-                          selected
-                            ? 'border-[#0F3D2E] bg-[#0F3D2E]/6 ring-2 ring-[#0F3D2E]/20'
-                            : 'border-[#0F3D2E]/12 bg-white hover:border-[#0F3D2E]/30'
-                        }`}
-                      >
-                        <p className="text-xs font-bold text-[#0F3D2E]">
-                          {style.emoji} {style.label}
-                        </p>
-                        <p className="mt-0.5 text-[11px] text-[#54635B]">{style.hint}</p>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-3">
+              <div className="grid gap-3.5 sm:grid-cols-3">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-[#2A3530]">
-                    3. Talla de ropa
+                  <label className="mb-1.5 block text-sm font-bold text-[#0F3D2E] sm:text-base">
+                    1. Talla de ropa
                   </label>
                   <input
                     type="text"
@@ -324,11 +262,11 @@ export function QuestionnaireWizard({
                       setGiftProfile((prev) => ({ ...prev, clothingSize: e.target.value }))
                     }
                     placeholder="Ej. M / L / 10"
-                    className="w-full rounded-xl border border-[#0F3D2E]/15 bg-[#FAF6F0] px-3 py-2.5 text-sm outline-none focus:border-[#0F3D2E] focus:bg-white"
+                    className="w-full rounded-xl border border-[#0F3D2E]/20 bg-[#FAF6F0] px-3.5 py-3 text-sm sm:text-base outline-none focus:border-[#0F3D2E] focus:bg-white"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-[#2A3530]">
+                  <label className="mb-1.5 block text-sm font-bold text-[#0F3D2E] sm:text-base">
                     Talla de calzado
                   </label>
                   <input
@@ -338,11 +276,11 @@ export function QuestionnaireWizard({
                       setGiftProfile((prev) => ({ ...prev, shoeSize: e.target.value }))
                     }
                     placeholder="Ej. 38 / 42"
-                    className="w-full rounded-xl border border-[#0F3D2E]/15 bg-[#FAF6F0] px-3 py-2.5 text-sm outline-none focus:border-[#0F3D2E] focus:bg-white"
+                    className="w-full rounded-xl border border-[#0F3D2E]/20 bg-[#FAF6F0] px-3.5 py-3 text-sm sm:text-base outline-none focus:border-[#0F3D2E] focus:bg-white"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-[#2A3530]">
+                  <label className="mb-1.5 block text-sm font-bold text-[#0F3D2E] sm:text-base">
                     Colores favoritos
                   </label>
                   <input
@@ -352,14 +290,14 @@ export function QuestionnaireWizard({
                       setGiftProfile((prev) => ({ ...prev, favoriteColors: e.target.value }))
                     }
                     placeholder="Ej. Verde, beige, negro"
-                    className="w-full rounded-xl border border-[#0F3D2E]/15 bg-[#FAF6F0] px-3 py-2.5 text-sm outline-none focus:border-[#0F3D2E] focus:bg-white"
+                    className="w-full rounded-xl border border-[#0F3D2E]/20 bg-[#FAF6F0] px-3.5 py-3 text-sm sm:text-base outline-none focus:border-[#0F3D2E] focus:bg-white"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-[#2A3530]">
-                  4. Cuéntanos sobre tus pasatiempos, gustos o qué coleccionas
+                <label className="mb-2 block text-sm font-bold text-[#0F3D2E] sm:text-base">
+                  2. Cuéntanos sobre tus pasatiempos, gustos o qué coleccionas
                 </label>
                 <textarea
                   rows={2}
@@ -368,17 +306,17 @@ export function QuestionnaireWizard({
                     setGiftProfile((prev) => ({ ...prev, hobbiesAndClues: e.target.value }))
                   }
                   placeholder="Ej. Amo preparar café filtrado, leer novelas de misterio, hacer senderismo o cuidar plantas..."
-                  className="w-full rounded-2xl border border-[#0F3D2E]/15 bg-[#FAF6F0] px-4 py-2.5 text-sm outline-none focus:border-[#0F3D2E] focus:bg-white"
+                  className="w-full rounded-2xl border border-[#0F3D2E]/20 bg-[#FAF6F0] px-4 py-3 text-sm sm:text-base outline-none focus:border-[#0F3D2E] focus:bg-white"
                 />
               </div>
 
-              <div className="rounded-2xl border border-[#D4A359]/35 bg-[#FFFBF2] p-4">
+              <div className="rounded-2xl border border-[#D4A359]/45 bg-[#FFFBF2] p-4 sm:p-5">
                 <div className="flex items-center justify-between gap-2">
                   <div>
-                    <label className="block text-xs font-bold text-[#7A5415]">
-                      5. Lista de deseos (hasta 3 ideas concretas)
+                    <label className="block text-sm font-bold text-[#6E490E] sm:text-base">
+                      3. Lista de deseos (hasta 3 ideas concretas)
                     </label>
-                    <p className="text-[11px] text-[#7D6538]">
+                    <p className="mt-0.5 text-xs text-[#7D6538] sm:text-sm">
                       Opcional: escribe ideas específicas o pega un enlace de referencia.
                     </p>
                   </div>
@@ -386,7 +324,7 @@ export function QuestionnaireWizard({
                     <button
                       type="button"
                       onClick={addWishlistSlot}
-                      className="inline-flex items-center gap-1 rounded-xl bg-[#7A5415]/12 px-3 py-1.5 text-xs font-semibold text-[#7A5415] hover:bg-[#7A5415]/20"
+                      className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-[#7A5415]/14 px-3 py-2 text-xs font-bold text-[#6E490E] hover:bg-[#7A5415]/22"
                     >
                       <Plus className="h-3.5 w-3.5" />
                       Otra idea
@@ -394,7 +332,7 @@ export function QuestionnaireWizard({
                   )}
                 </div>
 
-                <div className="mt-3 space-y-2.5">
+                <div className="mt-3.5 space-y-2.5">
                   {giftProfile.wishlist.map((item, idx) => (
                     <div key={idx} className="grid gap-2 sm:grid-cols-12">
                       <input
@@ -402,16 +340,16 @@ export function QuestionnaireWizard({
                         value={item.title}
                         onChange={(e) => updateWishlistItem(idx, 'title', e.target.value)}
                         placeholder={`Idea de regalo #${idx + 1} (ej. Audífonos, vela aromática, libro...)`}
-                        className="rounded-xl border border-[#D4A359]/35 bg-white px-3 py-2 text-xs outline-none focus:border-[#7A5415] sm:col-span-7"
+                        className="rounded-xl border border-[#D4A359]/40 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-[#7A5415] sm:col-span-7"
                       />
                       <div className="relative flex items-center gap-1 sm:col-span-5">
-                        <LinkIcon className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-[#8B7855]" />
+                        <LinkIcon className="pointer-events-none absolute left-3 h-4 w-4 text-[#8B7855]" />
                         <input
                           type="url"
                           value={item.link || ''}
                           onChange={(e) => updateWishlistItem(idx, 'link', e.target.value)}
                           placeholder="Enlace opcional (https://...)"
-                          className="w-full rounded-xl border border-[#D4A359]/35 bg-white py-2 pr-2 pl-8 text-xs outline-none focus:border-[#7A5415]"
+                          className="w-full rounded-xl border border-[#D4A359]/40 bg-white py-2.5 pr-2 pl-9 text-sm outline-none focus:border-[#7A5415]"
                         />
                         {giftProfile.wishlist.length > 1 && (
                           <button
@@ -420,7 +358,7 @@ export function QuestionnaireWizard({
                             className="rounded-lg p-1.5 text-[#8B7855] hover:bg-red-50 hover:text-red-700"
                             aria-label="Eliminar idea"
                           >
-                            <Trash2 className="h-3.5 w-3.5" />
+                            <Trash2 className="h-4 w-4" />
                           </button>
                         )}
                       </div>
@@ -430,8 +368,8 @@ export function QuestionnaireWizard({
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-[#2A3530]">
-                  6. ¿Algo que prefieras EVITAR recibir? (opcional)
+                <label className="mb-2 block text-sm font-bold text-[#0F3D2E] sm:text-base">
+                  4. ¿Algo que prefieras EVITAR recibir? (opcional)
                 </label>
                 <input
                   type="text"
@@ -440,7 +378,7 @@ export function QuestionnaireWizard({
                     setGiftProfile((prev) => ({ ...prev, avoidGifts: e.target.value }))
                   }
                   placeholder="Ej. Perfumes muy dulces, ropa formal, tazas (ya tengo muchas)..."
-                  className="w-full rounded-2xl border border-[#0F3D2E]/15 bg-[#FAF6F0] px-4 py-2.5 text-sm outline-none focus:border-[#0F3D2E] focus:bg-white"
+                  className="w-full rounded-2xl border border-[#0F3D2E]/20 bg-[#FAF6F0] px-4 py-3 text-sm sm:text-base outline-none focus:border-[#0F3D2E] focus:bg-white"
                 />
               </div>
             </div>
@@ -450,22 +388,22 @@ export function QuestionnaireWizard({
           {step === 2 && (
             <div className="space-y-6">
               <div>
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#9B2335]/10 px-2.5 py-0.5 text-xs font-semibold text-[#9B2335]">
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#9B2335]/12 px-3 py-1 text-xs font-bold text-[#9B2335]">
                   🍰 Perfil de Postre Navideño
                 </span>
-                <h2 className="mt-2 font-display text-xl text-[#0F3D2E]">
+                <h2 className="mt-2.5 font-display text-2xl text-[#0F3D2E] sm:text-3xl">
                   ¿Cuál es tu postre ideal?
                 </h2>
-                <p className="mt-1 text-xs text-[#54635B]">
+                <p className="mt-1 text-sm text-[#4B5B53]">
                   Ayuda a tu Amigo Secreto a elegir o preparar un postre delicioso que puedas disfrutar sin preocupaciones.
                 </p>
               </div>
 
               <div>
-                <label className="mb-2 block text-xs font-semibold text-[#2A3530]">
+                <label className="mb-2.5 block text-sm font-bold text-[#0F3D2E] sm:text-base">
                   1. ¿Qué sabores de postre te encantan?
                 </label>
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                   {DESSERT_FLAVORS.map((flavor) => {
                     const selected = dessertProfile.flavors.includes(flavor.id);
                     return (
@@ -478,13 +416,13 @@ export function QuestionnaireWizard({
                             flavors: toggleMulti(prev.flavors, flavor.id),
                           }))
                         }
-                        className={`flex items-center gap-2 rounded-2xl border px-3.5 py-2.5 text-left text-xs font-semibold transition ${
+                        className={`flex items-center gap-2.5 rounded-2xl border px-4 py-3 text-left text-sm font-semibold transition ${
                           selected
                             ? 'border-[#9B2335] bg-[#9B2335] text-white shadow-sm'
-                            : 'border-[#0F3D2E]/12 bg-[#FAF6F0] text-[#26322C] hover:border-[#9B2335]/40 hover:bg-white'
+                            : 'border-[#0F3D2E]/15 bg-[#FAF6F0] text-[#1F2A25] hover:border-[#9B2335]/40 hover:bg-white'
                         }`}
                       >
-                        <span className="text-base">{flavor.emoji}</span>
+                        <span className="text-lg">{flavor.emoji}</span>
                         <span>{flavor.label}</span>
                       </button>
                     );
@@ -493,10 +431,10 @@ export function QuestionnaireWizard({
               </div>
 
               <div>
-                <label className="mb-2 block text-xs font-semibold text-[#2A3530]">
+                <label className="mb-2.5 block text-sm font-bold text-[#0F3D2E] sm:text-base">
                   2. ¿Qué formato de postre prefieres?
                 </label>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
                   {DESSERT_TYPES.map((type) => {
                     const selected = dessertProfile.dessertTypes.includes(type.id);
                     return (
@@ -509,13 +447,13 @@ export function QuestionnaireWizard({
                             dessertTypes: toggleMulti(prev.dessertTypes, type.id),
                           }))
                         }
-                        className={`flex items-center gap-2 rounded-2xl border px-3 py-2.5 text-left text-xs font-semibold transition ${
+                        className={`flex items-center gap-2 rounded-2xl border px-3.5 py-3 text-left text-sm font-semibold transition ${
                           selected
                             ? 'border-[#0F3D2E] bg-[#0F3D2E] text-white'
-                            : 'border-[#0F3D2E]/12 bg-[#FAF6F0] text-[#26322C] hover:bg-white'
+                            : 'border-[#0F3D2E]/15 bg-[#FAF6F0] text-[#1F2A25] hover:bg-white'
                         }`}
                       >
-                        <span>{type.emoji}</span>
+                        <span className="text-base">{type.emoji}</span>
                         <span>{type.label}</span>
                       </button>
                     );
@@ -524,7 +462,7 @@ export function QuestionnaireWizard({
               </div>
 
               <div>
-                <label className="mb-2 block text-xs font-semibold text-[#2A3530]">
+                <label className="mb-2.5 block text-sm font-bold text-[#0F3D2E] sm:text-base">
                   3. ¿Qué nivel de dulzor disfrutas más?
                 </label>
                 <div className="grid gap-2.5 sm:grid-cols-3">
@@ -537,31 +475,31 @@ export function QuestionnaireWizard({
                         onClick={() =>
                           setDessertProfile((prev) => ({ ...prev, sweetnessLevel: lvl.id }))
                         }
-                        className={`rounded-2xl border p-3 text-left transition ${
+                        className={`rounded-2xl border p-3.5 text-left transition ${
                           selected
                             ? 'border-[#9B2335] bg-[#9B2335]/8 ring-2 ring-[#9B2335]/15'
-                            : 'border-[#0F3D2E]/12 bg-white hover:border-[#9B2335]/35'
+                            : 'border-[#0F3D2E]/15 bg-white hover:border-[#9B2335]/35'
                         }`}
                       >
-                        <p className="text-xs font-bold text-[#1D2823]">
+                        <p className="text-sm font-bold text-[#1D2823]">
                           {lvl.emoji} {lvl.label}
                         </p>
-                        <p className="mt-0.5 text-[11px] text-[#54635B]">{lvl.hint}</p>
+                        <p className="mt-1 text-xs text-[#54635B]">{lvl.hint}</p>
                       </button>
                     );
                   })}
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-amber-300/60 bg-amber-50/70 p-4">
-                <label className="block text-xs font-bold text-amber-950">
+              <div className="rounded-2xl border border-amber-300/70 bg-amber-50/80 p-4 sm:p-5">
+                <label className="block text-sm font-bold text-amber-950 sm:text-base">
                   4. Restricciones alimentarias y alergias (¡muy importante!)
                 </label>
-                <p className="mt-0.5 text-[11px] text-amber-900/80">
+                <p className="mt-0.5 text-xs text-amber-900/85 sm:text-sm">
                   Esta alerta aparecerá destacada para quien te regale.
                 </p>
 
-                <div className="mt-3 flex flex-wrap gap-2">
+                <div className="mt-3.5 flex flex-wrap gap-2">
                   {DIETARY_RESTRICTIONS.map((rest) => {
                     const selected = dessertProfile.dietaryRestrictions.includes(rest.id);
                     return (
@@ -569,12 +507,12 @@ export function QuestionnaireWizard({
                         key={rest.id}
                         type="button"
                         onClick={() => toggleDietary(rest.id)}
-                        className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                        className={`rounded-full border px-3.5 py-2 text-xs font-semibold transition sm:text-sm ${
                           selected
                             ? rest.id === 'ninguna'
                               ? 'border-emerald-700 bg-emerald-700 text-white'
                               : 'border-amber-800 bg-amber-800 text-white'
-                            : 'border-amber-900/15 bg-white text-amber-950 hover:bg-amber-100/70'
+                            : 'border-amber-900/20 bg-white text-amber-950 hover:bg-amber-100/70'
                         }`}
                       >
                         {rest.emoji} {rest.label}
@@ -590,40 +528,13 @@ export function QuestionnaireWizard({
                     setDessertProfile((prev) => ({ ...prev, customAllergies: e.target.value }))
                   }
                   placeholder="¿Alguna alergia o indicación específica? (ej. alérgico a las fresas, intolerante a la lactosa...)"
-                  className="mt-3 w-full rounded-xl border border-amber-300 bg-white px-3.5 py-2 text-xs outline-none focus:border-amber-700"
+                  className="mt-3.5 w-full rounded-xl border border-amber-300 bg-white px-4 py-2.5 text-sm outline-none focus:border-amber-700"
                 />
               </div>
 
               <div>
-                <label className="mb-2 block text-xs font-semibold text-[#2A3530]">
-                  5. ¿Con qué bebida te gusta acompañar tu postre?
-                </label>
-                <div className="flex flex-wrap gap-2">
-                  {PAIRING_DRINKS.map((drink) => {
-                    const selected = dessertProfile.favoriteDrink === drink.id;
-                    return (
-                      <button
-                        key={drink.id}
-                        type="button"
-                        onClick={() =>
-                          setDessertProfile((prev) => ({ ...prev, favoriteDrink: drink.id }))
-                        }
-                        className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
-                          selected
-                            ? 'border-[#0F3D2E] bg-[#0F3D2E] text-white'
-                            : 'border-[#0F3D2E]/15 bg-[#FAF6F0] text-[#26322C] hover:bg-white'
-                        }`}
-                      >
-                        {drink.emoji} {drink.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold text-[#2A3530]">
-                  6. ¿Cuál es tu postre soñado o favorito absoluto? *
+                <label className="mb-2 block text-sm font-bold text-[#9B2335] sm:text-base">
+                  5. ¿Cuál es tu postre soñado o favorito absoluto? *
                 </label>
                 <input
                   type="text"
@@ -632,13 +543,13 @@ export function QuestionnaireWizard({
                     setDessertProfile((prev) => ({ ...prev, dreamDessert: e.target.value }))
                   }
                   placeholder="Ej. Torta de zanahoria con queso crema, Tiramisú, Cheesecake de maracuyá..."
-                  className="w-full rounded-2xl border border-[#9B2335]/25 bg-[#FFF9FA] px-4 py-3 text-sm outline-none focus:border-[#9B2335] focus:bg-white focus:ring-2 focus:ring-[#9B2335]/15"
+                  className="w-full rounded-2xl border border-[#9B2335]/30 bg-[#FFF9FA] px-4 py-3 text-sm sm:text-base outline-none focus:border-[#9B2335] focus:bg-white focus:ring-2 focus:ring-[#9B2335]/15"
                 />
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-[#2A3530]">
-                  7. Ingredientes o postres que NO te gustan (opcional)
+                <label className="mb-2 block text-sm font-bold text-[#0F3D2E] sm:text-base">
+                  6. Ingredientes o postres que NO te gustan (opcional)
                 </label>
                 <input
                   type="text"
@@ -647,7 +558,7 @@ export function QuestionnaireWizard({
                     setDessertProfile((prev) => ({ ...prev, avoidDesserts: e.target.value }))
                   }
                   placeholder="Ej. Uvas pasas, coco rallado, gelatina, licor en el postre..."
-                  className="w-full rounded-2xl border border-[#0F3D2E]/15 bg-[#FAF6F0] px-4 py-2.5 text-sm outline-none focus:border-[#0F3D2E] focus:bg-white"
+                  className="w-full rounded-2xl border border-[#0F3D2E]/20 bg-[#FAF6F0] px-4 py-3 text-sm sm:text-base outline-none focus:border-[#0F3D2E] focus:bg-white"
                 />
               </div>
             </div>

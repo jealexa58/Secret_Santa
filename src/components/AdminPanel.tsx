@@ -40,6 +40,7 @@ import type {
   EmergencyRevealResult,
   ThemeColor,
 } from '../types/santa';
+import { DeleteListModal } from './DeleteListModal';
 
 interface AdminPanelProps {
   slug: string;
@@ -79,6 +80,7 @@ export function AdminPanel({
 
   // Settings form state
   const [showSettings, setShowSettings] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [editName, setEditName] = useState(list.name);
   const [editFamily, setEditFamily] = useState(list.family_name);
   const [editDesc, setEditDesc] = useState(list.description);
@@ -274,22 +276,8 @@ export function AdminPanel({
     }
   };
 
-  const handleDeleteList = async () => {
-    if (
-      !window.confirm(
-        `¿Eliminar permanentemente la lista "${list.name}" y todos sus participantes? Esta acción no se puede deshacer.`
-      )
-    ) {
-      return;
-    }
-    setBusy(true);
-    try {
-      await santaService.masterDeleteList(adminPassword, slug);
-      onListDeleted();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error al eliminar la lista.');
-      setBusy(false);
-    }
+  const handleDeleteList = () => {
+    setShowDeleteModal(true);
   };
 
   const handleActivateEmergency = async (e: FormEvent) => {
@@ -367,14 +355,25 @@ export function AdminPanel({
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setShowSettings((v) => !v)}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-2xl border border-[#0F3D2E]/15 bg-white px-4 py-2.5 text-xs font-semibold text-[#0F3D2E] hover:bg-[#FAF6F0]"
-        >
-          <Settings className="h-4 w-4" />
-          {showSettings ? 'Ocultar ajustes' : 'Editar lista'}
-        </button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setShowSettings((v) => !v)}
+            className="inline-flex items-center gap-1.5 rounded-2xl border border-[#0F3D2E]/15 bg-white px-4 py-2.5 text-xs font-semibold text-[#0F3D2E] hover:bg-[#FAF6F0]"
+          >
+            <Settings className="h-4 w-4" />
+            {showSettings ? 'Ocultar ajustes' : 'Editar lista'}
+          </button>
+
+          <button
+            type="button"
+            onClick={handleDeleteList}
+            className="inline-flex items-center gap-1.5 rounded-2xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-semibold text-red-700 transition hover:bg-red-600 hover:text-white"
+          >
+            <Trash2 className="h-4 w-4" />
+            Eliminar lista
+          </button>
+        </div>
       </div>
 
       {/* Collapsible list settings */}
@@ -1281,6 +1280,18 @@ export function AdminPanel({
           )}
         </div>
       )}
+      <DeleteListModal
+        target={
+          showDeleteModal
+            ? { slug: list.slug, name: list.name, family_name: list.family_name }
+            : null
+        }
+        onClose={() => setShowDeleteModal(false)}
+        onDeleted={() => {
+          setShowDeleteModal(false);
+          onListDeleted();
+        }}
+      />
     </div>
   );
 }

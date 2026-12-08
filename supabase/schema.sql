@@ -1174,3 +1174,6 @@ grant execute on function public.master_run_draw(text, text) to anon, authentica
 grant execute on function public.master_reset_draw(text, text) to anon, authenticated;
 grant execute on function public.master_delete_list(text, text) to anon, authenticated;
 grant execute on function public.master_activate_emergency_reveal(text, text, text, uuid) to anon, authenticated;
+
+-- Recargar caché del esquema de Supabase PostgREST inmediatamente
+notify pgrst, 'reload schema';

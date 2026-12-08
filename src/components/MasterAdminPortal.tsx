@@ -4,26 +4,31 @@ import {
   ArrowLeft,
   ArrowRight,
   Calendar,
+  Cloud,
+  Database,
   KeyRound,
   Loader2,
   LogOut,
   Plus,
   Shield,
   ShieldCheck,
+  Trash2,
   Users,
   Wallet,
 } from 'lucide-react';
 import { formatBudget, formatDate, THEME_STYLES } from '../data/questionnaireOptions';
-import { santaService } from '../lib/santaService';
+import { getPersistenceMode, santaService } from '../lib/santaService';
 import type { AdminDashboardData, SantaListSummary } from '../types/santa';
 import { AdminPanel } from './AdminPanel';
 import { CreateListModal } from './CreateListModal';
+import { DeleteListModal } from './DeleteListModal';
 
 interface MasterAdminPortalProps {
   adminSession: { password: string; adminName: string } | null;
   onLoginSuccess: (password: string, adminName: string) => void;
   onLogout: () => void;
   onBackHome: () => void;
+  onOpenSetupModal: () => void;
 }
 
 export function MasterAdminPortal({
@@ -31,7 +36,9 @@ export function MasterAdminPortal({
   onLoginSuccess,
   onLogout,
   onBackHome,
+  onOpenSetupModal,
 }: MasterAdminPortalProps) {
+  const persistenceMode = getPersistenceMode();
   const [configured, setConfigured] = useState<boolean | null>(null);
   const [adminNameInput, setAdminNameInput] = useState('');
   const [passwordInput, setPasswordInput] = useState('');
@@ -45,6 +52,7 @@ export function MasterAdminPortal({
   const [selectedDashboard, setSelectedDashboard] = useState<AdminDashboardData | null>(null);
   const [loadingDash, setLoadingDash] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<SantaListSummary | null>(null);
 
   useEffect(() => {
     santaService
@@ -344,6 +352,29 @@ export function MasterAdminPortal({
           <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
+              onClick={onOpenSetupModal}
+              className={`inline-flex items-center gap-1.5 rounded-2xl border px-3.5 py-3 text-xs font-semibold transition ${
+                persistenceMode === 'supabase'
+                  ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'
+                  : 'border-amber-300/40 bg-amber-400/15 text-amber-100 hover:bg-amber-400/25'
+              }`}
+              title="Ver estado de persistencia en Supabase"
+            >
+              {persistenceMode === 'supabase' ? (
+                <>
+                  <Cloud className="h-4 w-4" />
+                  Supabase activo
+                </>
+              ) : (
+                <>
+                  <Database className="h-4 w-4" />
+                  Demo Local
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
               onClick={() => setShowCreateModal(true)}
               className="inline-flex items-center gap-2 rounded-2xl bg-[#E8B85A] px-5 py-3 text-sm font-bold text-[#14261E] shadow-md transition hover:bg-[#F3C872]"
             >
@@ -450,10 +481,24 @@ export function MasterAdminPortal({
                           <Calendar className="h-3.5 w-3.5" />
                           {formatDate(item.event_date)}
                         </span>
-                        <span className="inline-flex items-center gap-1 text-xs font-bold text-[#0F3D2E] group-hover:translate-x-0.5 transition">
-                          Gestionar
-                          <ArrowRight className="h-3.5 w-3.5" />
-                        </span>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setDeleteTarget(item);
+                            }}
+                            title="Eliminar lista con clave de administrador"
+                            className="inline-flex items-center gap-1 rounded-xl border border-red-200 bg-red-50 px-2.5 py-1.5 text-[11px] font-semibold text-red-700 transition hover:bg-red-600 hover:text-white"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            Eliminar
+                          </button>
+                          <span className="inline-flex items-center gap-1 text-xs font-bold text-[#0F3D2E] group-hover:translate-x-0.5 transition">
+                            Gestionar
+                            <ArrowRight className="h-3.5 w-3.5" />
+                          </span>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -471,6 +516,15 @@ export function MasterAdminPortal({
         onCreated={(created) => {
           loadAllLists(adminSession.password);
           openListDashboard(created.slug);
+        }}
+      />
+
+      <DeleteListModal
+        target={deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        onDeleted={() => {
+          setDeleteTarget(null);
+          loadAllLists(adminSession.password);
         }}
       />
     </main>

@@ -1,11 +1,9 @@
-import { Cloud, Database, Gift, Shield, Snowflake, Sparkles } from 'lucide-react';
-import { getPersistenceMode } from '../lib/santaService';
+import { Gift, Shield, Snowflake, Sparkles } from 'lucide-react';
 import { FairyLights } from './FairyLights';
 
 interface NavbarProps {
   onGoHome: () => void;
   onOpenAdmin: () => void;
-  onOpenSetupModal: () => void;
   snowEnabled: boolean;
   onToggleSnow: () => void;
   isAdminRoute?: boolean;
@@ -15,14 +13,11 @@ interface NavbarProps {
 export function Navbar({
   onGoHome,
   onOpenAdmin,
-  onOpenSetupModal,
   snowEnabled,
   onToggleSnow,
   isAdminRoute = false,
   adminName = null,
 }: NavbarProps) {
-  const mode = getPersistenceMode();
-
   return (
     <header className="sticky top-0 z-30 border-b border-[#E8B85A]/20 bg-[#081F17]/90 text-white backdrop-blur-md shadow-lg">
       <FairyLights />
@@ -75,29 +70,6 @@ export function Navbar({
           >
             <Shield className="h-3.5 w-3.5" />
             <span>{adminName ? `Admin · ${adminName}` : 'Administrador'}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenSetupModal}
-            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1.5 text-xs font-semibold transition ${
-              mode === 'supabase'
-                ? 'border-emerald-400/35 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'
-                : 'border-amber-300/35 bg-amber-400/15 text-amber-100 hover:bg-amber-400/25'
-            }`}
-            title="Configuración de persistencia en Supabase"
-          >
-            {mode === 'supabase' ? (
-              <>
-                <Cloud className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Supabase</span>
-              </>
-            ) : (
-              <>
-                <Database className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Demo Local</span>
-              </>
-            )}
           </button>
         </div>
       </div>
